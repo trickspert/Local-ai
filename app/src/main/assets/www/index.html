@@ -1268,7 +1268,7 @@ $("#msgs").addEventListener("click", e => {
 
 /* ================= sending ================= */
 let gen = null, wakeLock = null;
-const ENGINE_LOST = /not loaded|reload\(model\)|device (was |is |has been )?lost|GPUDevice|device.*destroyed|context lost|engine.*(deleted|disposed)|DXGI|out of memory/i;
+const ENGINE_LOST = /not loaded|reload\(model\)|device (was |is |has been )?lost|GPUDevice|device.*destroyed|context lost|engine.*(deleted|disposed)|already been disposed|DXGI|out of memory/i;
 let attachments = [];
 function autosize(){ const t = $("#input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; }
 function renderAttachments(){
