@@ -1,7 +1,5 @@
 package app.nebula.ai
 
-import android.content.Context
-import android.util.Log
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -25,7 +23,10 @@ import java.util.concurrent.Executors
  * runtime is not safe to drive from several threads.
  */
 @OptIn(com.google.ai.edge.litertlm.ExperimentalApi::class)
-class NativeLlm(private val ctx: Context) {
+class NativeLlm(
+    private val cacheDir: File,
+    private val warn: (String, Throwable?) -> Unit = { _, _ -> },   // android.util.Log on the phone; plain stderr in the desktop test
+) {
     data class Turn(val role: String, val text: String)
     data class ChatReq(
         val system: String, val history: List<Turn>, val user: String, val think: Boolean,
@@ -64,7 +65,7 @@ class NativeLlm(private val ctx: Context) {
                         modelPath = file.absolutePath,
                         backend = if (be == "GPU") Backend.GPU() else Backend.CPU(),
                         maxNumTokens = maxTokens,
-                        cacheDir = File(ctx.cacheDir, "litertlm").apply { mkdirs() }.absolutePath,
+                        cacheDir = File(cacheDir, "litertlm").apply { mkdirs() }.absolutePath,
                         speculativeDecodingConfig = if (spec) SpeculativeDecodingConfig(SpeculativeDecodingMode.ADAPTIVE) else null,
                     )
                     val e = Engine(cfg)
@@ -76,7 +77,7 @@ class NativeLlm(private val ctx: Context) {
                         engine = e; modelId = id; backend = be + if (spec) "+spec" else ""
                         return@runCatching backend!!
                     } catch (t: Throwable) {
-                        Log.w(TAG, "init on $be spec=$spec failed", t)
+                        warn("init on $be spec=$spec failed", t)
                         last = t; runCatching { e.close() }
                     }
                 }
@@ -136,7 +137,7 @@ class NativeLlm(private val ctx: Context) {
                 }
                 sink.done(stats, false)
             } catch (t: Throwable) {
-                Log.w(TAG, "chat failed", t)
+                warn("chat failed", t)
                 runCatching { conv?.close() }; conv = null
                 if (cancelled) sink.done(null, true) else sink.error(t.message ?: t.toString())
             }
@@ -156,5 +157,4 @@ class NativeLlm(private val ctx: Context) {
         modelId = null; backend = null
     }
 
-    companion object { private const val TAG = "NebulaLlm" }
 }

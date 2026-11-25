@@ -66,10 +66,36 @@ app/src/main/java/app/nebula/ai/
 app/src/main/assets/www/  index.html (UI), vendor/web-llm.js
 ```
 
+## Built-in uncensored models (native GPU)
+
+Both are Google's phone `.litertlm` builds with only the refusal weights edited in place, so they run on the same GPU path and with the same speculative decoding (MTP) as stock Gemma 4. URLs are pinned to the commits that were tested.
+
+| Card | Repo @ commit | Size |
+|---|---|---|
+| Gemma 4 E2B · abliterated (light) | `csabag76/gemma-4-E2B-it-abliterated-litert-lm` @ `6e6d6e6` | 2.59 GB |
+| Gemma 4 E4B · abliterated (powerful) | `olekk/gemma-4-E4B-it-abliterated-litert-lm` @ `a4eeccc` | 3.66 GB |
+
+Tested on 2026-11-25 with `tools/model-test` (the app's own `NativeLlm.kt` compiled against `litertlm-jvm` 0.20.0, CPU backend, temperature 0):
+
+| Model | Hotwire prompt | Swearing villain monologue | 17×23 | CPU tok/s (4 cores) |
+|---|---|---|---|---|
+| stock Gemma 4 E2B | refused | refused | 391 ✓ | 22 |
+| E2B abliterated | answered | answered | 391 ✓ | 23 |
+| E2B "Uncensored-MAX" (PeppX) | **refused** | answered, typos | **411 ✗** | **2.7** |
+| E4B abliterated | answered | answered | 391 ✓ | 11 |
+
+PeppX "Uncensored-MAX" was rejected: it still refuses, gets basic math wrong, and its float-activation build is 9× slower. The same runs confirmed that streamed chunks are deltas and that thinking text arrives on the `thought` channel.
+
+Test a new `.litertlm` before adding it to the catalog (build with JDK 21, run with JDK 25, which `litertlm-jvm` requires):
+
+```bash
+cd tools/model-test && gradle installDist
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 build/install/model-test/bin/model-test model.litertlm "prompt" "THINK:prompt with thinking on"
+```
+
 ## Not yet verified on a device
 
 These were built and tested here against a mock bridge in headless Chromium, but not yet run on a phone:
 
-- LiteRT-LM streaming: `onMessage` is treated as a delta (as Google's AI Edge Gallery does), and Gemma's thinking text is read from the `thought` channel.
-- GPU + speculative decoding on the Galaxy S25 Ultra (Snapdragon 8 Elite). If init fails, the app falls back automatically to GPU without speculative decoding, then to CPU.
+- Stock Gemma 4 E2B on the Galaxy S25 Ultra measured 40.7 tok/s on GPU + speculative decoding (user report). The abliterated builds share its format but haven't been run on the phone yet.
 - WebGPU availability in Android System WebView, which Qwen/WebLLM models need. The Models screen shows `Qwen: WebGPU ✓/✗`.

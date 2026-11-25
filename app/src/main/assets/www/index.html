@@ -148,6 +148,8 @@ input[type=range]{width:100%;accent-color:var(--a1)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #toast.bad{border-color:var(--err)}
 .tag-n{background:rgba(45,212,191,.14);color:var(--a1)}
+.tag-x{background:rgba(255,107,122,.14);color:var(--err)}
+#toast{max-height:40vh;overflow:hidden;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;line-height:1.4}
 /* app polish: native feel inside the APK */
 html.native,html.native body{user-select:none;-webkit-user-select:none}
 html.native .md,html.native .b,html.native pre,html.native textarea,html.native input,html.native .prev,html.native details.think div{user-select:text;-webkit-user-select:text}
@@ -270,7 +272,7 @@ for (const lvl of ["error", "warn"]) {   // remember the runtime's own "device l
   const orig = console[lvl].bind(console);
   console[lvl] = (...a) => { try { const t = a.map(x => x?.message || String(x)).join(" "); if (/device.*lost|out of memory|GPUDevice|webgpu/i.test(t)) GPU_LOG.last = t.slice(0, 300); } catch {} orig(...a); };
 }
-function toast(msg, bad){ const t = $("#toast"); t.textContent = msg; t.className = "on" + (bad ? " bad" : ""); clearTimeout(toastT); toastT = setTimeout(() => t.className = "", bad ? 5000 : 2600); }
+function toast(msg, bad){ const t = $("#toast"); t.textContent = String(msg).length > 260 ? String(msg).slice(0, 257) + "…" : msg; t.className = "on" + (bad ? " bad" : ""); clearTimeout(toastT); toastT = setTimeout(() => t.className = "", bad ? 5000 : 2600); }
 
 const LITERT_URL = "https://cdn.jsdelivr.net/npm/@litert-lm/core/+esm";
 const WEBLLM_URL = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.85/+esm";
@@ -287,6 +289,16 @@ const CATALOG = [
   {id:"qwen-coder", engine:"webllm", mlc:"Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", icon:"💻", name:"Qwen2.5 Coder 1.5B", desc:"Code specialist. Fast code, fixes and explanations.", size:"~1.5 GB", ram:"6 GB+", speed:5, smarts:3},
   {id:"qwen-custom", engine:"webllm", mlc:"", icon:"🧩", name:"Other Qwen (WebLLM)", desc:"Any Qwen build in WebLLM's catalog.", size:"varies", ram:"varies", speed:0, smarts:0, custom:true},
   {id:"gemma-file", engine:"litert", icon:"📂", name:"Gemma from phone storage", desc:"Load a .litertlm file you already downloaded, fully offline.", size:"your file", ram:"8 GB+", speed:0, smarts:0, file:true},
+  /* ---- uncensored, native phone GPU (LiteRT-LM). Both are Google's own phone builds with only the refusal weights
+     edited in place, so GPU kernels and speculative decoding are identical to stock Gemma 4. Pinned to the tested commits. ---- */
+  {id:"gemma4-e2b-abl", engine:"litert", uncensored:true, nativeOnly:true, icon:"🔓", name:"Gemma 4 E2B · abliterated", badge:"⚡ Light · phone GPU",
+   desc:"Stock Gemma 4 E2B with its refusal behavior edited out (csabag76). Same speed as normal Gemma 4 E2B, fully offline. Answers what stock Gemma refuses; still declines some extreme requests.",
+   size:"2.6 GB", ram:"8 GB+", speed:4, smarts:4,
+   url:"https://huggingface.co/csabag76/gemma-4-E2B-it-abliterated-litert-lm/resolve/6e6d6e68ab2ff9873e01d69d6c3421658fb4c840/gemma-4-E2B-it-abliterated.litertlm"},
+  {id:"gemma4-e4b-abl", engine:"litert", uncensored:true, nativeOnly:true, icon:"🔥", name:"Gemma 4 E4B · abliterated", badge:"⚡ Powerful · phone GPU",
+   desc:"Bigger, smarter Gemma 4 with refusals removed (olekk). Best uncensored model that runs well on a phone: stronger at code and writing, about half the speed of E2B. Close other apps first.",
+   size:"3.7 GB", ram:"12 GB", speed:3, smarts:5,
+   url:"https://huggingface.co/olekk/gemma-4-E4B-it-abliterated-litert-lm/resolve/a4eecccd3b0ba1777660180cda60a396eedcb8aa/gemma-4-E4B-it-abliterated.litertlm"},
   {id:"qwen3-abl", engine:"webllm", uncensored:true, mlc:"Qwen3-1.7B-abliterated-q4f16_1-MLC", baseLib:"Qwen3-1.7B-q4f16_1-MLC", icon:"🔓", name:"Qwen3 1.7B · abliterated", badge:"Runs in app", desc:"mlabonne's Qwen3 1.7B with refusals removed, packaged for WebGPU by the TC-Mini project. Runs on the phone like the others: no Termux, offline after download. Good for coding and normal questions.", size:"~1 GB", ram:"6 GB+", speed:4, smarts:3,
    hf:"https://huggingface.co/truthcoder/TC-Mini/resolve/main/release/r1-2026-09-20-mid/qwen3-1.7B-abl-q4f16_1/"},
   {id:"coder-abl", engine:"ollama", uncensored:true, repo:"huihui_ai/qwen2.5-coder-abliterate", short:"Coder abliterated", defTag:"3b",
@@ -330,12 +342,15 @@ if (NATIVE) for (const c of CATALOG) {
   c.url = HF_LRT + f[0]; c.size = (f[1] / 1e9).toFixed(1) + " GB"; if (f[2]) c.badge = "Experimental on phone";
 }
 const isConvKind = k => k === "litert" || k === "native";   // engines that keep a live conversation between turns
+if (!NATIVE) for (let i = CATALOG.length - 1; i >= 0; i--) if (CATALOG[i].nativeOnly) CATALOG.splice(i, 1);   // Android builds only
 const cardById = id => CATALOG.find(c => c.id === id);
-const DETECTED_MOBILE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const DETECTED_MOBILE = !!NATIVE || (navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));   // the APK is always a phone
 const isPC = () => settings.device === "pc" || (settings.device !== "phone" && !DETECTED_MOBILE);
 const ctxVal = () => +settings.ctx || (isPC() ? 16384 : 8192);
 const tagOf = c => settings.tagSel?.[c.id] || (c.id === "coder-abl" && settings.coderSize) || c.defTag;
 const groupOf = c => c.engine === "ollama" && !c.repo ? "server" : c.pc ? (c.uncensored ? "pcabl" : "pc") : c.uncensored ? "abl" : c.engine === "litert" ? "gemma" : "qwen";
+// Ollama cards on a phone need Termux; say so on the card instead of in a footnote
+const viaLabel = c => c.engine === "ollama" ? (isPC() ? "Ollama" : "Ollama · Termux") : "";
 
 const EFFORTS = {
   low:    {icon:"⚡", name:"Low",    desc:"Fastest. Short answers, no thinking.", think:false, maxTokens:384,  temperature:0.6, topP:0.9,  lookup:1, style:"Be brief: answer in 1–3 sentences or a short list."},
@@ -681,7 +696,10 @@ async function loadModel(card, file, boot){
           console.warn("GPU self-test failed", low ? "(low-memory)" : "", e);
           if (low || !ENGINE_LOST.test(String(e?.message || e))) {
             try { await engine.unload(); } catch {}
-            throw new Error(`${card.custom ? id : card.name} crashed the phone's GPU${low ? " even in low-memory mode" : ""}${GPU_LOG.last ? ` (${GPU_LOG.last})` : ""}. Try Qwen3 0.6B or Gemma 4 E2B, close other apps/tabs, then try again.`);
+            settings.gpuCrash = {...(settings.gpuCrash || {}), [card.id]: Date.now()}; saveSettings();
+            throw new Error(`${card.custom ? id : card.name} is too big for WebGPU on this ${isPC() ? "GPU" : "phone"}${low ? " (even in low-memory mode)" : ""}. ` +
+              (NATIVE ? (card.uncensored ? "Use Gemma 4 E2B or E4B · abliterated instead: they run natively on the GPU." : "Use a Gemma 4 model instead: they run natively on the GPU.")
+                      : "Try Qwen3 0.6B or Gemma 4 E2B, close other apps/tabs, then try again."));
           }
           settings.lowMem = {...(settings.lowMem || {}), [id]: true}; saveSettings();
           toast("Your GPU needs low-memory mode for this model, retrying…");
@@ -1449,7 +1467,7 @@ async function renderModels(skipRefresh){
       ? `PC: install Ollama from ollama.com. On Windows run <code>setx OLLAMA_ORIGINS "*"</code> once and restart Ollama (Mac/Linux: <code>OLLAMA_ORIGINS="*" ollama serve</code>).`
       : `Phone: install Termux, run <code>pkg install ollama</code>, then <code>OLLAMA_ORIGINS="*" ollama serve</code>.`} Nebula downloads the model the first time.</div>`;
     else if (c.engine === "ollama") extra = `<div class="grid2"><label class="field">Server URL<input type="url" id="olUrl" value="${esc(settings.ollamaUrl)}"></label><label class="field">Model tag<input type="text" id="olModel" list="olList" value="${esc(settings.ollamaModel)}" placeholder="gemma4:e4b"></label></div><datalist id="olList">${(E.cur?.names || ["gemma4:e4b","gemma4:12b","gemma4:26b","gemma4:31b","qwen3.6:27b","qwen3.6:35b"]).map(n => `<option value="${esc(n)}">`).join("")}</datalist><div class="hint">Start the server with <code>OLLAMA_ORIGINS="*" ollama serve</code>. For another device, use its LAN IP and also set <code>OLLAMA_HOST=0.0.0.0</code>.</div>`;
-    const tags = c.engine === "ollama" ? "" : `<div class="tags">${c.pc && !isPC() ? '<span class="tag" style="color:#ffb86b">⚠️ heavy for phones</span>' : ""}<span class="tag">${inst ? "💾 saved" + (c.savedSize ? " · " + fmtB(c.savedSize) : "") : "⤓ " + esc(c.size)}</span><span class="tag">RAM ${esc(c.ram)}</span>${c.engine === "webllm" ? '<span class="tag">WebLLM · WebGPU</span>' : NATIVE ? '<span class="tag tag-n">⚡ Native GPU</span>' : '<span class="tag">LiteRT-LM</span>'}</div>`;
+    const tags = c.engine === "ollama" ? (c.repo ? `<div class="tags"><span class="tag">🔌 ${viaLabel(c)}</span>${c.pc && !isPC() ? '<span class="tag" style="color:#ffb86b">⚠️ needs a PC</span>' : ""}</div>` : "") : `<div class="tags">${settings.gpuCrash?.[c.id] ? '<span class="tag tag-x">💥 crashed this GPU</span>' : c.pc && !isPC() ? '<span class="tag" style="color:#ffb86b">⚠️ heavy for phones</span>' : ""}<span class="tag">${inst ? "💾 saved" + (c.savedSize ? " · " + fmtB(c.savedSize) : "") : "⤓ " + esc(c.size)}</span><span class="tag">RAM ${esc(c.ram)}</span>${c.engine === "webllm" ? '<span class="tag">WebLLM · WebGPU</span>' : NATIVE ? '<span class="tag tag-n">⚡ Native GPU</span>' : '<span class="tag">LiteRT-LM</span>'}</div>`;
     const meter = c.speed ? `<div class="meter"><span>Speed ${dots(c.speed)}</span><span>Smarts ${dots(c.smarts)}</span></div>` : "";
     const runLabel = c.repo ? "Download & connect" : c.engine === "ollama" ? "Connect" : c.file ? (inst ? "Run" : "Pick file") : inst ? "Run (saved)" : dlActive[c.id] ? `Downloading… ${partial[c.id]}% · show` : partial[c.id] ? `Resume download (${partial[c.id]}%)` : "Download once & run";
     const acts = act
@@ -1462,7 +1480,9 @@ async function renderModels(skipRefresh){
     ${(() => {
       const sec = (g, title) => `<h4 style="margin:18px 0 8px">${title}</h4>` + CATALOG.filter(c => groupOf(c) === g).map(card).join("");
       const pcPart = sec("pc", "🖥️ PC · in the app (uses your graphics card)") + sec("pcabl", "🔓 PC · uncensored");
-      const light = sec("gemma", "💎 Gemma 4 · light") + sec("qwen", "🐉 Qwen · light") + sec("abl", "🔓 Uncensored · light");
+      const light = NATIVE
+        ? sec("gemma", "💎 Gemma 4 · native phone GPU (fastest)") + sec("abl", "🔓 Uncensored") + sec("qwen", "🐉 Qwen · WebGPU")
+        : sec("gemma", "💎 Gemma 4 · light") + sec("qwen", "🐉 Qwen · light") + sec("abl", "🔓 Uncensored · light");
       return isPC()
         ? `<p class="hint">🖥️ PC mode${settings.device === "auto" ? " (detected)" : ""}. Bigger memory settings, faster GPU steps.</p>` + pcPart + light + sec("server", "🔌 Any model via Ollama")
         : light + `<p class="hint" style="margin-top:18px">⚠️ The PC models below also run on this phone, but they're heavy: expect slow answers, and the biggest ones can run out of memory. Gemma 4 12B is the most realistic on a 12 GB phone. The Ollama ones run on your PC (or Termux) instead.</p>` + pcPart + sec("server", "🔌 Any model via Ollama");
@@ -1480,7 +1500,9 @@ $("#modelsBody").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.run) {
     const c = cardById(b.dataset.run);
-    if (c.pc && !isPC() && c.engine !== "ollama" && !confirm(`${c.name} is a PC-size model (${c.ram}). On a phone it can be slow or run out of memory and close the tab. Try anyway?`)) return;
+    if (settings.gpuCrash?.[c.id] && !confirm(`${c.name} already crashed this ${isPC() ? "GPU" : "phone's GPU"}. Try again anyway?`)) return;
+    else if (!settings.gpuCrash?.[c.id] && c.pc && !isPC() && c.engine !== "ollama" && !confirm(`${c.name} is a PC-size model (${c.ram}). On a phone it can be slow or run out of memory. Try anyway?`)) return;
+    if (settings.gpuCrash?.[c.id]) { delete settings.gpuCrash[c.id]; saveSettings(); }
     if (c.custom) { const sel = $("#qwenSel"); if (sel?.value) { settings.qwenCustom = sel.value; saveSettings(); } }
     if (c.file && !installed[c.id] && !NATIVE) { $("#gemmaFileIn").click(); return; }
     closeSheets(); loadModel(c);

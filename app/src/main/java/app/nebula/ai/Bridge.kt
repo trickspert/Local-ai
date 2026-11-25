@@ -24,7 +24,7 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
     private val main = Handler(Looper.getMainLooper())
     private var proxy: JavaScriptReplyProxy? = null
     private val prefs = Prefs(act)
-    val llm = NativeLlm(act)
+    val llm = NativeLlm(act.cacheDir) { m, t -> android.util.Log.w("NebulaLlm", m, t) }
 
     // streamed tokens are batched (~30 fps) so the page isn't flooded with one message per token
     private val tokBuf = StringBuilder()
