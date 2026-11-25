@@ -22,8 +22,8 @@ android {
         applicationId = "app.nebula.ai"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
         ndk { abiFilters += "arm64-v8a" }   // phones; the native LLM runtime ships arm64 + x86_64 only
     }
 

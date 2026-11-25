@@ -6,7 +6,10 @@ plugins {
 }
 kotlin { jvmToolchain(21) }
 sourceSets["main"].kotlin.srcDir("../../app/src/main/java/app/nebula/ai").apply {
-    sourceSets["main"].kotlin.include("NativeLlm.kt", "ModelTest.kt")
+    sourceSets["main"].kotlin.include("NativeLlm.kt", "WebFetch.kt", "ModelTest.kt", "Serve.kt")
 }
-dependencies { implementation("com.google.ai.edge.litertlm:litertlm-jvm:0.20.0") }
+dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-jvm:0.20.0")
+    implementation("org.json:json:20250517")   // built into Android; needed on the desktop
+}
 application { mainClass.set("app.nebula.ai.ModelTestKt"); applicationDefaultJvmArgs = listOf("-Xmx2g") }

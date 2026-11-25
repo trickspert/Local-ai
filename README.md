@@ -13,6 +13,21 @@ Your on-device AI chat, packaged as a native Android app. The UI is the Nebula w
 
 The same `index.html` still works as a standalone page in a browser: every native path is behind `NATIVE`, which is `null` outside the app.
 
+## Research agent (🌐 / 🔬 chip)
+
+Works the way Hugging Face Chat's web search does, and is tuned for small on-device models. The model only writes search queries and the final answer; code does the rest:
+
+1. **Plan:** long or vague questions are turned into 1 (Search) or 3 (Research) keyword queries by the model.
+2. **Search natively** (`WebFetch.kt`, so no CORS limits and no proxy). Engines in order: your Brave Search key if set, then DuckDuckGo, Bing, Mojeek, and Wikipedia search. Captcha pages and off-topic results are detected, and the agent moves on to the next engine.
+3. **Read** the top 3 (Search) or 5 (Research) pages in parallel and extract readable text; info-box rows become `Label: value` lines.
+4. **Rank** passages with BM25 against the question and queries; every source gets its best passage, and the rest fill a context budget sized to the model.
+5. **Follow up (Research only):** the model names one gap, and the agent searches and reads again.
+6. **Answer** with `[n]` citations. They're clickable and open a built-in reader, with ↗ to open the page in the browser.
+
+The chip cycles **Web: auto** (look things up only for factual questions) → **Search** (every message) → **Research** (deep). Web text is passed to the model as untrusted data. The fetcher only opens public http(s) hosts, so a page can't make it reach your LAN.
+
+Tested end to end on 2026-11-25: the app's UI and pipeline in Chromium, Gemma 4 E4B abliterated via `NativeLlm.kt`, and live web via `WebFetch.kt`. For example, "What chip does the S25 Ultra use…" gave "Snapdragon 8 Elite for Galaxy, 2 Oryon cores at 4.47 GHz plus 6 at 3.53 GHz [1]", from Wikipedia, in 39 s on a 4-core server CPU. From that datacenter IP, DuckDuckGo showed a bot check and Bing sometimes returned junk; on a phone's home or mobile IP both normally work.
+
 ## Privacy
 
 - Backups are off (`allowBackup=false`, and the data-extraction rules exclude everything), so chats, memory, models and keys never go to Google cloud backup or device transfer.

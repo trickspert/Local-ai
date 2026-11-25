@@ -24,6 +24,7 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
     private val main = Handler(Looper.getMainLooper())
     private var proxy: JavaScriptReplyProxy? = null
     private val prefs = Prefs(act)
+    private val fetcher = WebFetch(braveKey = { prefs.braveKey })
     val llm = NativeLlm(act.cacheDir) { m, t -> android.util.Log.w("NebulaLlm", m, t) }
 
     // streamed tokens are batched (~30 fps) so the page isn't flooded with one message per token
@@ -119,6 +120,7 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                         override fun error(msg: String) { flushTokens(); main.post { act.keepScreenOn(false) }; fail(id, msg) }
                     })
                 }
+                "web.fetch" -> fetcher.fetch(a) { r -> r.fold({ ok(id, it) }, { fail(id, it.message ?: it.toString()) }) }
                 "llm.cancel" -> { llm.cancel(); ok(id) }
                 "llm.reset" -> { llm.resetConversation(); ok(id) }
                 "llm.unload" -> llm.unload { ok(id) }
@@ -137,10 +139,11 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                     if (u.scheme == "https" || u.scheme == "http") act.startActivity(Intent(Intent.ACTION_VIEW, u))
                     ok(id)
                 }
-                "prefs.get" -> ok(id, JSONObject().put("hfToken", prefs.hfToken.isNotBlank()).put("lock", prefs.lock)
+                "prefs.get" -> ok(id, JSONObject().put("hfToken", prefs.hfToken.isNotBlank()).put("braveKey", prefs.braveKey.isNotBlank()).put("lock", prefs.lock)
                     .put("secure", prefs.secure).put("gpu", prefs.gpu).put("spec", prefs.speculative).put("canLock", act.canLock()))
                 "prefs.set" -> {
                     if (a.has("hfToken")) prefs.hfToken = a.getString("hfToken")
+                    if (a.has("braveKey")) prefs.braveKey = a.getString("braveKey")
                     if (a.has("lock")) prefs.lock = a.getBoolean("lock")
                     if (a.has("secure")) { prefs.secure = a.getBoolean("secure"); act.applySecure() }
                     if (a.has("gpu")) prefs.gpu = a.getBoolean("gpu")

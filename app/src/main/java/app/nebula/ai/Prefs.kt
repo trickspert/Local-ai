@@ -12,6 +12,9 @@ class Prefs(ctx: Context) {
     var hfToken: String
         get() = sp.getString("hfToken", "") ?: ""
         set(v) = sp.edit().putString("hfToken", v.trim()).apply()
+    var braveKey: String   // optional: your own Brave Search API key for the research agent
+        get() = sp.getString("braveKey", "") ?: ""
+        set(v) = sp.edit().putString("braveKey", v.trim()).apply()
     var lock: Boolean
         get() = sp.getBoolean("lock", false)
         set(v) = sp.edit().putBoolean("lock", v).apply()

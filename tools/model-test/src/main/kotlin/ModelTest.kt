@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch
  * tok/s, and the full answer.
  */
 fun main(args: Array<String>) {
+    if (args.firstOrNull() == "serve") return serve(File(args[1]), args.getOrNull(2)?.toInt() ?: 8765)
     val model = File(args[0])
     val prompts = args.drop(1).ifEmpty { listOf("Reply with one short sentence: what are you?") }
     val llm = NativeLlm(File(System.getProperty("java.io.tmpdir"), "nebula-test")) { m, t -> System.err.println("warn: $m: ${t?.message}") }
