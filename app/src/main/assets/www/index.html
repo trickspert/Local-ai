@@ -383,7 +383,7 @@ const PERSONAS = {
 };
 
 const settings = Object.assign({
-  effort:"medium", mode:"auto", webMode:"auto", persona:"default", custom:"", raw:false, online:true, readPages:true,
+  effort:"medium", mode:"auto", webMode:"auto", tz:"America/Los_Angeles", persona:"default", custom:"", raw:false, online:true, readPages:true,
   ctx:0, device:"auto", tagSel:{}, memoryOn:true, autoLearn:true, memory:[], autoStart:true, lastModel:"", qwenCustom:"", ollamaUrl:"http://127.0.0.1:11434", ollamaModel:"", coderSize:"3b",
   customEffort:{think:true, maxTokens:2048, temperature:0.7, topP:0.95, lookup:2, style:""}
 }, BAKED.settings || {}, store.get("nebula.settings", {}));
@@ -978,16 +978,25 @@ async function skillWiki(q, n, chars){
 }
 /* ---- real date & time: read from the phone before every message ---- */
 let NOW = null;
+const validTz = z => { try { new Intl.DateTimeFormat("en-US", {timeZone: z}); return true; } catch { return false; } };
+const TZ_CHOICES = [["auto", "Auto (phone's time zone)"], ["America/Los_Angeles", "Los Angeles · Pacific (PT)"], ["America/Denver", "Denver · Mountain (MT)"], ["America/Phoenix", "Phoenix · Arizona (MST)"],
+  ["America/Chicago", "Chicago · Central (CT)"], ["America/New_York", "New York · Eastern (ET)"], ["America/Anchorage", "Anchorage · Alaska"], ["Pacific/Honolulu", "Honolulu · Hawaii"],
+  ["Europe/London", "London"], ["Europe/Berlin", "Berlin / Paris"], ["Asia/Manila", "Manila"], ["Asia/Tokyo", "Tokyo"], ["Australia/Sydney", "Sydney"], ["UTC", "UTC"]];
 async function refreshNow(){
   let t = {now: Date.now(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, is24h: null, autoTime: true};
   if (NATIVE) { try { t = {...t, ...(await NATIVE.call("time"))}; } catch {} }
+  const pick = settings.tz && settings.tz !== "auto" && validTz(settings.tz) ? settings.tz : null;   // chosen zone (default Los Angeles) or the phone's
+  if (pick) t.tz = pick;
   const d = new Date(t.now), o = {timeZone: t.tz};
-  const off = Number.isFinite(t.offsetMin) ? t.offsetMin : -d.getTimezoneOffset(), offTxt = `UTC${off >= 0 ? "+" : "-"}${String(Math.floor(Math.abs(off) / 60)).padStart(2, "0")}:${String(Math.abs(off) % 60).padStart(2, "0")}`;
+  // offset of the zone actually used, daylight saving included (PST −08:00 / PDT −07:00)
+  const gmt = new Intl.DateTimeFormat("en-US", {...o, timeZoneName: "longOffset"}).formatToParts(d).find(x => x.type === "timeZoneName")?.value || "GMT";
+  const offTxt = gmt === "GMT" ? "UTC+00:00" : gmt.replace("GMT", "UTC");
+  const abbr = new Intl.DateTimeFormat("en-US", {...o, timeZoneName: "short"}).formatToParts(d).find(x => x.type === "timeZoneName")?.value || "";
   const ymd = new Intl.DateTimeFormat("en-CA", {...o, year: "numeric", month: "2-digit", day: "2-digit"}).format(d);   // local YYYY-MM-DD
   NOW = {
     date: d, ymd, year: +ymd.slice(0, 4), tz: t.tz, autoTime: t.autoTime !== false,
     month: new Intl.DateTimeFormat("en-US", {...o, month: "long", year: "numeric"}).format(d),
-    text: new Intl.DateTimeFormat("en-US", {...o, weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(t.is24h == null ? {} : {hour12: !t.is24h})}).format(d) + ` (${t.tz}, ${offTxt})`
+    text: new Intl.DateTimeFormat("en-US", {...o, weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(t.is24h == null ? {} : {hour12: !t.is24h})}).format(d) + ` ${abbr} (${t.tz}, ${offTxt})`
   };
   return NOW;
 }
@@ -1905,6 +1914,8 @@ function renderSettings(){
     ${NATIVE ? `<label class="row">⚡ Gemma on the GPU (off = CPU only, slower but uses less memory)<input type="checkbox" data-np="gpu"></label>
     <label class="row">🚀 Speculative decoding (faster Gemma replies; auto-off if the model doesn't support it)<input type="checkbox" data-np="spec"></label>
     <p class="hint" id="devInfo"></p>` : ""}
+    <label class="field">🕒 Time zone (the date and time the AI uses)<select data-s="tz">${TZ_CHOICES.map(([v, t]) => `<option value="${v}"${(settings.tz || "auto") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <p class="hint" id="tzNow"></p>
     <label class="field">Device<select data-s="device">${[["auto", `Auto (detected: ${DETECTED_MOBILE ? "phone" : "PC"})`], ["phone", "Phone"], ["pc", "PC"]].map(([v, t]) => `<option value="${v}"${settings.device === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <label class="field">Context length (model memory, needs a model restart)<select data-s="ctx">${[0, 2048, 4096, 8192, 16384, 32768].map(v => `<option value="${v}"${+settings.ctx === v ? " selected" : ""}>${v ? v.toLocaleString() + " tokens" + (v >= 16384 ? " (PC, uses much more memory)" : "") : "Auto (phone 8K · PC 16K)"}</option>`).join("")}</select></label>
   </div>
@@ -1925,6 +1936,7 @@ function renderSettings(){
   <div class="sec"><h4>🗂 Data</h4><div class="acts"><button class="btn" id="exportChats">Export chats</button><button class="btn" id="wipeChats">Delete all chats</button></div></div>
   ${NATIVE ? `<div class="sec"><h4>❓ Tips</h4><p class="hint">• Gemma 4 runs <b>natively</b> on the GPU (LiteRT-LM), much faster than in a browser. Start with Gemma 4 E2B.<br>• Qwen models run through WebGPU in Android System WebView; keep it updated in the Play Store.<br>• Downloads continue in the background; pause them from the notification.<br>• Turn off Power saving while chatting, because it throttles the GPU.<br>• Low/Medium effort is fastest. High/Max turn on thinking, which takes longer.<br>• Saved code and exports go to <b>Downloads/Nebula</b>.<br>• Ollama: Termux on this phone works at <code>http://127.0.0.1:11434</code>; for a PC use its LAN IP.</p></div>` : `<div class="sec"><h4>❓ Tips for Galaxy S25 Ultra</h4><p class="hint">• Use Chrome. On-device models need WebGPU (check <code>chrome://gpu</code>).<br>• Start with Gemma 4 E2B or Qwen3 1.7B. E4B and 4B are smarter but slower.<br>• Turn off Power saving while chatting, because it throttles the GPU.<br>• Low/Medium effort is fastest. High/Max turn on thinking, which takes longer.<br>• ▶ Run on code blocks opens HTML/JS output in a sandboxed preview.</p></div>`}`;
   updatePrev(); renderStoreStat(); renderMem(); renderNativePrefs();
+  refreshNow().then(n => { const el = $("#tzNow"); if (el) el.textContent = "AI sees: " + n.text; });
 }
 async function renderNativePrefs(){
   if (!NATIVE) return;
@@ -1992,6 +2004,7 @@ $("#settingsBody").addEventListener("input", e => {
   }
   const k = e.target.dataset.s; if (!k) return;
   settings[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (k === "tz") refreshNow().then(n => { const el = $("#tzNow"); if (el) el.textContent = "AI sees: " + n.text; toast("🕒 " + n.text); });
   if (k === "ctx" || k === "device") { if (k === "ctx") settings.ctx = +settings.ctx; if (E.cur && E.cur.kind !== "ollama") toast("Turn the model off and on to apply"); }
   if (k === "persona" || k === "custom" || k === "raw") { if (isConvKind(E.cur?.kind)) E.cur.conv = null; }
   saveSettings(); updatePrev();
