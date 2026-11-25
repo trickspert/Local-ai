@@ -133,6 +133,12 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                     act.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Nebula", a.getString("text")))
                     ok(id)
                 }
+                "time" -> {   // the phone's own clock, timezone and 12/24h preference, read fresh for every message
+                    val tz = java.util.TimeZone.getDefault(); val now = System.currentTimeMillis()
+                    ok(id, JSONObject().put("now", now).put("tz", tz.id).put("offsetMin", tz.getOffset(now) / 60000)
+                        .put("is24h", android.text.format.DateFormat.is24HourFormat(act))
+                        .put("autoTime", android.provider.Settings.Global.getInt(act.contentResolver, android.provider.Settings.Global.AUTO_TIME, 1) == 1))
+                }
                 "screen.keepOn" -> { act.keepScreenOn(a.optBoolean("on")); ok(id) }
                 "open.external" -> {
                     val u = Uri.parse(a.getString("url"))
