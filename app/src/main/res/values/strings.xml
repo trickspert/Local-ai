@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nebula</string>
+    <string name="dl_channel">Model downloads</string>
+    <string name="lock_title">Unlock Nebula</string>
+    <string name="lock_sub">Your chats and keys stay on this phone</string>
+</resources>

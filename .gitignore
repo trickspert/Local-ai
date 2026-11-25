@@ -1,0 +1,21 @@
+# build output
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE / local machine
+.idea/
+*.iml
+.DS_Store
+local.properties
+
+# PRIVATE: your API keys, baked settings, signing keys. Never commit these.
+private/
+*.jks
+*.keystore
+keystore.properties

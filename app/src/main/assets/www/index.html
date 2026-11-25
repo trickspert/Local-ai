@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0a0c0f">
+<title>Nebula · on-device AI</title>
+<script id="nebula-baked" type="application/json">{}</script>
+<style>
+:root{--bg:#0a0c0f;--s1:#11151a;--s2:#171c22;--s3:#1f252d;--line:#262d36;--tx:#eaeef3;--mu:#8a94a2;--a1:#2dd4bf;--a2:#7c5cff;--grad:linear-gradient(135deg,#2dd4bf,#7c5cff);--ok:#34d399;--err:#ff6b7a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;color:var(--tx);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{background:radial-gradient(1100px 600px at 85% -10%,rgba(124,92,255,.13),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(45,212,191,.08),transparent 60%),var(--bg)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:disabled{opacity:.45;cursor:default}
+a{color:var(--a1)}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:920px;margin:0 auto}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:rgba(10,12,15,.72);backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1;text-align:left}
+.orb{position:relative;width:40px;height:40px;border-radius:13px;overflow:hidden;flex:none;box-shadow:0 0 22px rgba(124,92,255,.35)}
+.orb::before{content:"";position:absolute;inset:-50%;background:conic-gradient(#2dd4bf,#7c5cff,#f472b6,#2dd4bf);animation:spin 7s linear infinite}
+.orb i{position:absolute;inset:2.5px;border-radius:11px;background:radial-gradient(circle at 30% 25%,#1d2533,#0b0e13);display:grid;place-items:center;font-style:normal;color:#fff;font-size:18px}
+.orb.busy::before{animation-duration:1.2s}
+@keyframes spin{to{transform:rotate(1turn)}}
+.bt{min-width:0}.bt b{display:block;font-size:17px;letter-spacing:.2px}
+.bt small{display:block;color:var(--mu);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;background:var(--s2);border:1px solid var(--line);font-size:14px;font-weight:600;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--mu);flex:none}
+.pill.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pill span{overflow:hidden;text-overflow:ellipsis}
+.icon{width:40px;height:40px;border-radius:50%;background:var(--s2);border:1px solid var(--line);font-size:18px;flex:none}
+@media(max-width:460px){.bt{display:none}.brand{flex:none}header{justify-content:space-between}.pill{max-width:40vw}}
+#loadbar{position:relative;margin:8px 12px 0;padding:10px 12px;border-radius:14px;background:var(--s2);border:1px solid var(--line);font-size:13px;display:flex;gap:10px;align-items:center;overflow:hidden}
+#loadfill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,rgba(45,212,191,.25),rgba(124,92,255,.25));transition:width .3s}
+#loadtxt{position:relative;flex:1;min-width:0}
+#loadCancel{position:relative;color:var(--mu);font-size:13px}
+#msgs{flex:1;overflow-y:auto;padding:16px 14px 8px}
+.m{margin:0 0 20px}
+.m.enter{animation:rise .25s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+.m.u{display:flex;flex-direction:column;align-items:flex-end}
+.m.u .b{background:var(--s3);border:1px solid var(--line);padding:10px 14px;border-radius:20px 20px 6px 20px;max-width:88%;white-space:pre-wrap;word-break:break-word}
+.att{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-bottom:6px}
+.att img{max-height:130px;max-width:200px;border-radius:12px;border:1px solid var(--line)}
+.fchip{font-size:12.5px;padding:4px 10px;border-radius:10px;background:var(--s2);border:1px solid var(--line);color:var(--mu)}
+.who{font-size:12.5px;color:var(--mu);display:flex;gap:7px;align-items:center;margin-bottom:5px}
+.who .av{width:18px;height:18px;border-radius:6px;background:var(--grad);flex:none}
+.notes{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.note{font-size:12.5px;padding:3px 9px;border-radius:999px;background:rgba(45,212,191,.1);color:var(--a1);border:1px solid rgba(45,212,191,.25)}
+details.think{margin:4px 0 10px;padding:8px 12px;border-radius:12px;background:var(--s1);border:1px solid var(--line);color:var(--mu);font-size:14px}
+details.think summary{cursor:pointer;font-weight:600;list-style:none}
+details.think summary::before{content:"🧠 "}
+details.think div{white-space:pre-wrap;margin-top:6px;max-height:320px;overflow:auto}
+.md{word-wrap:break-word}
+.md p{margin:.45em 0}.md ul,.md ol{margin:.45em 0;padding-left:1.35em}.md li{margin:.15em 0}
+.md h1,.md h2,.md h3,.md h4{margin:.9em 0 .35em;line-height:1.3}.md h1{font-size:1.35em}.md h2{font-size:1.2em}.md h3{font-size:1.08em}
+.md blockquote{margin:.6em 0;padding:2px 12px;border-left:3px solid var(--a2);color:var(--mu)}
+.md :not(pre)>code{background:var(--s3);padding:1px 6px;border-radius:6px;font:.88em ui-monospace,Menlo,Consolas,monospace}
+.md table{border-collapse:collapse;margin:.6em 0;display:block;overflow-x:auto;font-size:14px}
+.md td,.md th{border:1px solid var(--line);padding:5px 9px}.md th{background:var(--s2)}
+.md hr{border:0;border-top:1px solid var(--line);margin:1em 0}
+.cb{margin:.75em 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#07090c}
+.cb .bar{display:flex;align-items:center;gap:2px;padding:5px 6px 5px 12px;background:var(--s2);font-size:12px;color:var(--mu)}
+.cb .bar span{flex:1;font-weight:600;text-transform:lowercase}
+.cb .bar button{padding:5px 9px;border-radius:8px;font-size:12.5px}
+.cb .bar button:active{background:var(--s3)}
+.cb .bar .run{color:var(--a1);font-weight:700}
+.cb pre{margin:0;padding:12px 14px;overflow:auto;font:13px/1.55 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;tab-size:2}
+.t-k{color:#c792ea}.t-s{color:#c3e88d}.t-c{color:#5f6b7a;font-style:italic}.t-n{color:#f78c6c}.t-t{color:#7fdbca}
+.typing::after{content:"";display:inline-block;width:9px;height:9px;margin-left:4px;border-radius:50%;background:var(--grad);animation:pulse 1s ease-in-out infinite;vertical-align:middle}
+@keyframes pulse{50%{transform:scale(.5);opacity:.5}}
+.err{color:var(--err);font-size:14px;margin-top:6px}
+.foot{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:12.5px;color:var(--mu)}
+.foot button{padding:4px 9px;border-radius:8px;background:var(--s2);border:1px solid var(--line);font-size:12.5px}
+.foot a{font-size:12.5px;padding:2px 6px;border-radius:6px;background:rgba(124,92,255,.12);color:#b9a6ff;text-decoration:none;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero{text-align:center;padding:5vh 6px 10px}
+.hero .orb{width:76px;height:76px;border-radius:26px;margin:0 auto 16px}.hero .orb i{border-radius:23px;inset:3px;font-size:32px}
+.hero h1{font-size:27px;margin:0 0 6px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mu);margin:0 auto;max-width:520px}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.sugg button{padding:10px 14px;border-radius:16px;background:var(--s2);border:1px solid var(--line);font-size:14.5px}
+.sugg button:active{background:var(--s3)}
+.cta{margin-top:18px;padding:13px 22px;border-radius:16px;background:var(--grad);color:#fff;font-weight:700;box-shadow:0 8px 26px rgba(124,92,255,.35)}
+footer{padding:8px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(10,12,15,.8);backdrop-filter:blur(14px)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 13px;border-radius:999px;background:var(--s2);border:1px solid var(--line);font-size:14px;white-space:nowrap}
+.chip.on{background:var(--tx);color:#0a0c0f;border-color:var(--tx);font-weight:650}
+.chip.web.on{background:var(--a1);border-color:var(--a1)}
+#attachments{display:flex;gap:6px;flex-wrap:wrap}
+#attachments div{position:relative;margin:0 4px 8px 0}
+#attachments img{height:54px;border-radius:10px;border:1px solid var(--line)}
+#attachments .fchip{display:inline-block;padding:8px 10px}
+#attachments button{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--s3);border:1px solid var(--line);font-size:11px}
+.inrow{display:flex;gap:8px;align-items:flex-end}
+#input{flex:1;resize:none;border-radius:24px;background:var(--s2);border:1px solid var(--line);color:var(--tx);padding:12px 16px;font:inherit;max-height:180px;min-height:48px;outline:none}
+#input:focus{border-color:#3a4350}
+.round{width:48px;height:48px;border-radius:50%;background:var(--s2);border:1px solid var(--line);font-size:22px;flex:none}
+.send{width:48px;height:48px;border-radius:50%;background:var(--grad);color:#fff;font-size:20px;flex:none;box-shadow:0 6px 20px rgba(124,92,255,.35);transition:transform .1s}
+.send:active{transform:scale(.93)}
+.send.stop{background:var(--s3);box-shadow:none;font-size:16px}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:15}
+#scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:920px;margin:0 auto;max-height:90dvh;overflow-y:auto;background:var(--s1);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);z-index:20;padding:8px 16px max(18px,env(safe-area-inset-bottom))}
+.sheet.open{transform:none}
+.sheet.full{top:max(12px,env(safe-area-inset-top));max-height:none;display:flex;flex-direction:column}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.sheet h2{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font-size:20px}
+.x{width:36px;height:36px;border-radius:50%;background:var(--s2);border:1px solid var(--line);font-size:16px}
+.card{border:1px solid var(--line);background:var(--s2);border-radius:18px;padding:14px;margin-bottom:10px}
+.card.act{border-color:var(--a1);box-shadow:0 0 0 1px var(--a1) inset,0 0 30px rgba(45,212,191,.12)}
+.card .top{display:flex;gap:12px}
+.ic{width:46px;height:46px;border-radius:14px;background:var(--s3);display:grid;place-items:center;font-size:24px;flex:none}
+.card h3{margin:0;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(45,212,191,.15);color:var(--a1);font-weight:700}
+.badge.inst{background:rgba(124,92,255,.18);color:#b9a6ff}
+.card p{margin:4px 0 8px;color:var(--mu);font-size:14px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;padding:3px 8px;border-radius:8px;background:var(--s3);color:var(--mu)}
+.meter{display:flex;gap:16px;font-size:12px;color:var(--mu);margin-top:8px}
+.dots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--line);margin-left:3px}
+.dots i.f{background:var(--a1)}
+.acts{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;padding:11px 10px;border-radius:14px;background:var(--s3);border:1px solid var(--line);font-weight:650;font-size:14px}
+.btn.pri{background:var(--grad);border-color:transparent;color:#fff}
+.btn.okb{background:rgba(52,211,153,.16);color:var(--ok);border-color:transparent}
+.ef{display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--s2);margin-bottom:8px;width:100%;text-align:left}
+.ef.on{border-color:var(--a2);box-shadow:0 0 0 1px var(--a2) inset;background:rgba(124,92,255,.08)}
+.ef .ic{width:42px;height:42px;font-size:20px}
+.ef b{display:block}.ef small{color:var(--mu);font-size:13px}
+.sec{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.sec h4{margin:0 0 8px;font-size:16px}
+.field{display:grid;gap:6px;margin:10px 0;font-size:14px}
+label.row{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:10px 0;font-size:15px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--a1);flex:none}
+select,input[type=text],input[type=number],input[type=url],textarea.ta{background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;width:100%;outline:none}
+textarea.ta{resize:vertical;min-height:110px}
+input[type=range]{width:100%;accent-color:var(--a1)}
+.hint{font-size:13px;color:var(--mu)}
+.prev{white-space:pre-wrap;font-size:13px;color:var(--mu);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;max-height:220px;overflow:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hl{display:flex;gap:10px;align-items:center;padding:12px;border-radius:14px;background:var(--s2);border:1px solid var(--line);margin-bottom:8px}
+.hl.on{border-color:var(--a1)}
+.hl span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#runFrame{flex:1;width:100%;border:0;border-radius:14px;background:#fff}
+#toast{position:fixed;left:50%;bottom:130px;transform:translate(-50%,16px);opacity:0;background:var(--s3);border:1px solid var(--line);padding:10px 16px;border-radius:14px;z-index:40;transition:.25s;max-width:90vw;font-size:14px;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.bad{border-color:var(--err)}
+.tag-n{background:rgba(45,212,191,.14);color:var(--a1)}
+/* app polish: native feel inside the APK */
+html.native,html.native body{user-select:none;-webkit-user-select:none}
+html.native .md,html.native .b,html.native pre,html.native textarea,html.native input,html.native .prev,html.native details.think div{user-select:text;-webkit-user-select:text}
+html.native header{padding-top:10px}
+html.native footer{padding-bottom:10px}
+button:active{transition:transform .08s;transform:scale(.97)}
+.card{transition:border-color .2s,box-shadow .2s}
+#msgs{scroll-behavior:auto;-webkit-overflow-scrolling:touch;contain:content}
+.m{content-visibility:auto;contain-intrinsic-size:auto 120px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="histBtn" class="brand" aria-label="Chats"><span class="orb" id="hdrOrb"><i>✦</i></span><span class="bt"><b>Nebula</b><small id="engState">No model running</small></span></button>
+    <button id="modelPill" class="pill"><i class="dot"></i><span id="modelPillTxt">Choose model</span></button>
+    <button id="effortPill" class="pill" aria-label="Effort"></button>
+    <button id="gearBtn" class="icon" aria-label="Settings">⚙︎</button>
+  </header>
+  <div id="loadbar" hidden><div id="loadfill"></div><span id="loadtxt"></span><button id="loadCancel">Cancel</button></div>
+  <main id="msgs"></main>
+  <footer>
+    <div id="attachments"></div>
+    <div id="modes" class="chips"></div>
+    <div class="inrow">
+      <button id="attachBtn" class="round" aria-label="Attach file or photo">＋</button>
+      <input id="fileIn" type="file" multiple hidden>
+      <textarea id="input" rows="1" placeholder="Ask anything…" enterkeyhint="send"></textarea>
+      <button id="sendBtn" class="send" aria-label="Send">➤</button>
+    </div>
+  </footer>
+</div>
+<div id="scrim"></div>
+
+<section class="sheet" id="sheetModels"><div class="grab"></div><h2>🧠 Models <button class="x" data-close>✕</button></h2><div id="modelsBody"></div></section>
+<section class="sheet" id="sheetEffort"><div class="grab"></div><h2>⚡ Effort <button class="x" data-close>✕</button></h2><div id="effortBody"></div></section>
+<section class="sheet" id="sheetSettings"><div class="grab"></div><h2>⚙️ Settings <button class="x" data-close>✕</button></h2><div id="settingsBody"></div></section>
+<section class="sheet" id="sheetHist"><div class="grab"></div><h2>🗂 Chats <button class="x" data-close>✕</button></h2><div id="histBody"></div></section>
+<section class="sheet full" id="sheetRun"><h2>▶ Preview <span><button class="x" id="runReload" aria-label="Reload">↻</button> <button class="x" data-close>✕</button></span></h2><iframe id="runFrame" sandbox="allow-scripts allow-modals allow-forms allow-popups" title="Code preview"></iframe></section>
+<div id="toast"></div>
+<input id="gemmaFileIn" type="file" accept=".litertlm,.task,.bin" hidden>
+<input id="restoreIn" type="file" accept=".json,application/json" hidden>
+
+<script type="module">
+"use strict";
+/* ================= basics ================= */
+const $ = s => document.querySelector(s);
+const ORIGINAL_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;   // for "download app with my settings"
+/* ---------- Android app bridge: native Gemma engine, background downloads, file saving, privacy ----------
+   Present only inside the Nebula APK (origin-locked WebMessageListener). In a normal browser NATIVE is null
+   and everything below falls back to the original web code paths. */
+const NATIVE = (() => {
+  const port = globalThis.NebulaNative; if (!port) return null;
+  const pend = new Map(), subs = {}; let n = 0;
+  port.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.id) { const p = pend.get(m.id); if (p) { pend.delete(m.id); m.ok ? p.ok(m.r) : p.no(new Error(m.e)); } }
+    else for (const f of subs[m.ev] || []) { try { f(m.d); } catch (err) { console.error(err); } }
+  };
+  return {
+    call: (op, a = {}) => new Promise((ok, no) => { const id = "c" + (++n); pend.set(id, {ok, no}); port.postMessage(JSON.stringify({id, op, a})); }),
+    on: (ev, f) => { (subs[ev] ||= []).push(f); return () => { subs[ev] = subs[ev].filter(x => x !== f); }; }
+  };
+})();
+if (NATIVE) document.documentElement.classList.add("native");
+let BAKED = (() => { try { return JSON.parse(document.getElementById("nebula-baked")?.textContent || "{}"); } catch { return {}; } })();
+if (NATIVE) { try { const r = await fetch("baked.json", {cache: "no-store"}); if (r.ok) BAKED = {...BAKED, ...(await r.json())}; } catch {} }   // private/nebula.private.json at build time
+
+/* ---------- persistent storage: IndexedDB (works even for a local HTML file) + localStorage mirror ---------- */
+const IDB = (() => {
+  let dbp = null;
+  const open = () => dbp ??= new Promise((ok, no) => {
+    let q; try { q = indexedDB.open("nebula", 1); } catch (e) { return no(e); }
+    q.onupgradeneeded = () => { const d = q.result; for (const n of ["kv", "chunks", "meta"]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
+    q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); q.onblocked = () => no(new Error("storage is blocked by another tab"));
+  });
+  const run = (n, mode, fn) => open().then(d => new Promise((ok, no) => {
+    const tx = d.transaction(n, mode), req = fn(tx.objectStore(n));
+    tx.oncomplete = () => ok(req?.result); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error || new Error("storage write aborted"));
+  }));
+  return {
+    get: (n, k) => run(n, "readonly", os => os.get(k)),
+    getAll: (n, range) => run(n, "readonly", os => os.getAll(range)),
+    put: (n, k, v) => run(n, "readwrite", os => { os.put(v, k); }),
+    del: (n, k) => run(n, "readwrite", os => { os.delete(k); }),
+    ok: () => open().then(() => true, () => false)
+  };
+})();
+const KV = {mem:{}, ls:false, idb:false};
+async function kvInit(){
+  try { localStorage.setItem("nebula.probe", "1"); localStorage.removeItem("nebula.probe"); KV.ls = true; } catch {}
+  KV.idb = await IDB.ok();
+  for (const k of ["nebula.settings", "nebula.chats", "nebula.current"]) {
+    let v;
+    if (KV.idb) { try { v = await IDB.get("kv", k); } catch {} }
+    if (v === undefined && KV.ls) { try { const t = localStorage.getItem(k); if (t != null) v = JSON.parse(t); } catch {} }
+    if (v !== undefined) KV.mem[k] = v;
+  }
+}
+const canSave = () => KV.idb || KV.ls;
+const store = {
+  get(k, d){ return k in KV.mem && KV.mem[k] != null ? KV.mem[k] : d; },
+  set(k, v){
+    KV.mem[k] = v; let ok = false;
+    if (KV.idb) { ok = true; IDB.put("kv", k, v).catch(e => console.warn("save failed", k, e)); }
+    if (KV.ls) { try { localStorage.setItem(k, JSON.stringify(v)); ok = true; } catch {} }
+    return ok;
+  },
+  del(k){ delete KV.mem[k]; if (KV.idb) IDB.del("kv", k).catch(() => {}); try { localStorage.removeItem(k); } catch {} }
+};
+await kvInit();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtB = n => n >= 1e9 ? (n/1e9).toFixed(2)+" GB" : n >= 1e6 ? (n/1e6).toFixed(0)+" MB" : (n/1e3).toFixed(0)+" kB";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const parseErr = t => { try { return JSON.parse(t).error || t; } catch { return String(t).slice(0, 300); } };
+let toastT;
+const GPU_LOG = {last: ""};
+for (const lvl of ["error", "warn"]) {   // remember the runtime's own "device lost" reason so we can show it
+  const orig = console[lvl].bind(console);
+  console[lvl] = (...a) => { try { const t = a.map(x => x?.message || String(x)).join(" "); if (/device.*lost|out of memory|GPUDevice|webgpu/i.test(t)) GPU_LOG.last = t.slice(0, 300); } catch {} orig(...a); };
+}
+function toast(msg, bad){ const t = $("#toast"); t.textContent = msg; t.className = "on" + (bad ? " bad" : ""); clearTimeout(toastT); toastT = setTimeout(() => t.className = "", bad ? 5000 : 2600); }
+
+const LITERT_URL = "https://cdn.jsdelivr.net/npm/@litert-lm/core/+esm";
+const WEBLLM_URL = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.85/+esm";
+
+/* ================= catalog ================= */
+const CATALOG = [
+  {id:"gemma4-e2b", engine:"litert", icon:"💎", name:"Gemma 4 E2B", badge:"Best for S25 Ultra", desc:"Google's newest on-device model. Smart all-rounder for chat, code and writing.", size:"~2–3 GB", ram:"8 GB+", speed:4, smarts:4,
+   url:"https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm"},
+  {id:"gemma4-e4b", engine:"litert", icon:"🔷", name:"Gemma 4 E4B", desc:"Bigger Gemma 4. Smarter but slower, and heavy on RAM. Close other apps first.", size:"~4–5 GB", ram:"12 GB", speed:2, smarts:5,
+   url:"https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-gpu.litertlm"},
+  {id:"qwen3-0.6b", engine:"webllm", mlc:"Qwen3-0.6B-q4f16_1-MLC", icon:"🪶", name:"Qwen3 0.6B", desc:"Tiny and lightest on GPU memory. Use it if bigger Qwen models crash.", size:"~1.4 GB", ram:"4 GB+", speed:5, smarts:2},
+  {id:"qwen3-1.7b", engine:"webllm", mlc:"Qwen3-1.7B-q4f16_1-MLC", icon:"⚡", name:"Qwen3 1.7B", desc:"Very fast. Good for quick answers and light coding, with thinking mode.", size:"~1.5 GB", ram:"6 GB+", speed:5, smarts:3},
+  {id:"qwen3-4b", engine:"webllm", mlc:"Qwen3-4B-q4f16_1-MLC", icon:"🧠", name:"Qwen3 4B", desc:"Strong reasoning with thinking mode. A good fit for flagship phones.", size:"~3 GB", ram:"8 GB+", speed:3, smarts:4},
+  {id:"qwen-coder", engine:"webllm", mlc:"Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", icon:"💻", name:"Qwen2.5 Coder 1.5B", desc:"Code specialist. Fast code, fixes and explanations.", size:"~1.5 GB", ram:"6 GB+", speed:5, smarts:3},
+  {id:"qwen-custom", engine:"webllm", mlc:"", icon:"🧩", name:"Other Qwen (WebLLM)", desc:"Any Qwen build in WebLLM's catalog.", size:"varies", ram:"varies", speed:0, smarts:0, custom:true},
+  {id:"gemma-file", engine:"litert", icon:"📂", name:"Gemma from phone storage", desc:"Load a .litertlm file you already downloaded, fully offline.", size:"your file", ram:"8 GB+", speed:0, smarts:0, file:true},
+  {id:"qwen3-abl", engine:"webllm", uncensored:true, mlc:"Qwen3-1.7B-abliterated-q4f16_1-MLC", baseLib:"Qwen3-1.7B-q4f16_1-MLC", icon:"🔓", name:"Qwen3 1.7B · abliterated", badge:"Runs in app", desc:"mlabonne's Qwen3 1.7B with refusals removed, packaged for WebGPU by the TC-Mini project. Runs on the phone like the others: no Termux, offline after download. Good for coding and normal questions.", size:"~1 GB", ram:"6 GB+", speed:4, smarts:3,
+   hf:"https://huggingface.co/truthcoder/TC-Mini/resolve/main/release/r1-2026-09-20-mid/qwen3-1.7B-abl-q4f16_1/"},
+  {id:"coder-abl", engine:"ollama", uncensored:true, repo:"huihui_ai/qwen2.5-coder-abliterate", short:"Coder abliterated", defTag:"3b",
+   tags:[["1.5b","1.1 GB · fastest on phone"],["3b","1.9 GB · phone sweet spot"],["7b","4.7 GB · smartest on phone, slower"],["14b","9 GB · PC"],["32b","20 GB · PC with a big GPU"]],
+   icon:"🔓", name:"Qwen2.5 Coder · abliterated", badge:"Coding", desc:"huihui-ai's Qwen2.5-Coder with refusals removed (abliteration). Runs through Ollama: on your PC, or on this phone with Termux.", speed:3, smarts:4},
+  /* ---- PC: in the app (WebGPU on your graphics card) ---- */
+  {id:"gemma4-12b", engine:"litert", pc:true, icon:"💠", name:"Gemma 4 12B", badge:"Best for PC", desc:"Much smarter Gemma 4 for PCs. Great at code, writing and reasoning.", size:"~7–8 GB (est.)", ram:"16 GB · 8 GB+ VRAM", speed:3, smarts:5,
+   url:"https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it-gpu.litertlm"},
+  {id:"gemma4-26b", engine:"litert", pc:true, icon:"🧊", name:"Gemma 4 26B A4B", desc:"Mixture-of-experts Gemma 4: big-model quality, runs only 4B at a time. Needs a strong GPU.", size:"~15 GB (est.)", ram:"32 GB · 16 GB+ VRAM", speed:3, smarts:5,
+   url:"https://huggingface.co/litert-community/gemma-4-26B-A4B-it-litert-lm/resolve/main/gemma-4-26B-A4B-it-gpu.litertlm"},
+  {id:"gemma4-31b", engine:"litert", pc:true, icon:"🏔️", name:"Gemma 4 31B", desc:"The biggest Gemma 4. Top quality, needs a high-end graphics card.", size:"~18 GB (est.)", ram:"32 GB · 24 GB VRAM", speed:1, smarts:5,
+   url:"https://huggingface.co/litert-community/gemma-4-31B-it-litert-lm/resolve/main/gemma-4-31B-it-gpu.litertlm"},
+  {id:"qwen3-8b", engine:"webllm", pc:true, mlc:"Qwen3-8B-q4f16_1-MLC", icon:"🐉", name:"Qwen3 8B", desc:"Strong all-rounder with thinking mode for PC GPUs.", size:"~5 GB", ram:"16 GB · 6 GB+ VRAM", speed:3, smarts:4},
+  {id:"qwen-coder-7b", engine:"webllm", pc:true, mlc:"Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC", icon:"⌨️", name:"Qwen2.5 Coder 7B", desc:"Serious coding model for PC GPUs.", size:"~5 GB", ram:"16 GB · 6 GB+ VRAM", speed:3, smarts:4},
+  /* ---- PC: uncensored ---- */
+  {id:"qwen3-4b-abl", engine:"webllm", pc:true, uncensored:true, mlc:"Qwen3-4B-abliterated-q4f16_1-MLC", baseLib:"Qwen3-4B-q4f16_1-MLC", icon:"🔓", name:"Qwen3 4B · abliterated", badge:"Runs in app", desc:"mlabonne's Qwen3 4B with refusals removed, packaged for WebGPU by TC-Mini. Runs in the app on your graphics card.", size:"~2.3 GB", ram:"8 GB+ · 4 GB+ VRAM", speed:4, smarts:4,
+   hf:"https://huggingface.co/truthcoder/TC-Mini/resolve/main/release/r1-2026-09-20-full/qwen3-4b-abl-q4f16_1/"},
+  {id:"gemma4-abl-ol", engine:"ollama", pc:true, uncensored:true, repo:"huihui_ai/gemma-4-abliterated", short:"Gemma 4 abliterated", defTag:"12b",
+   tags:[["e4b","small · any PC"],["12b","16 GB RAM / 8 GB+ VRAM"],["26b","MoE · 24 GB+ RAM or VRAM"],["31b","24 GB VRAM"]],
+   icon:"🔓", name:"Gemma 4 · abliterated", desc:"huihui-ai's Gemma 4 with refusals removed. Vision, tools and thinking. Through Ollama on your PC.", speed:3, smarts:5},
+  {id:"qwen36-abl-ol", engine:"ollama", pc:true, uncensored:true, repo:"huihui_ai/Qwen3.6-abliterated", short:"Qwen3.6 abliterated", defTag:"27b",
+   tags:[["27b","dense · ~24 GB VRAM"],["35b","MoE · 24 GB+ RAM or VRAM"]],
+   icon:"🔓", name:"Qwen 3.6 · abliterated", desc:"huihui-ai's Qwen 3.6 with refusals removed. Strong agentic coding and thinking. Through Ollama on your PC.", speed:2, smarts:5},
+  {id:"qcoder-abl-ol", engine:"ollama", pc:true, uncensored:true, repo:"huihui_ai/qwen3-coder-abliterated", short:"Qwen3-Coder abliterated", defTag:"30b",
+   tags:[["30b","MoE coder · 24 GB+ RAM or VRAM"]],
+   icon:"🔓", name:"Qwen3-Coder 30B · abliterated", badge:"Coding", desc:"huihui-ai's Qwen3-Coder with refusals removed. Long-context coding model, fast because it's mixture-of-experts. Through Ollama on your PC.", speed:3, smarts:5},
+  {id:"ollama", engine:"ollama", icon:"🖥️", name:"Ollama server", desc:"Big Gemma 4 / Qwen 3.6 on your PC (or Termux) and chat from here.", size:"on server", ram:"server", speed:0, smarts:5}
+];
+/* Native LiteRT-LM on Android uses the plain .litertlm builds (sizes from the Hugging Face API, 2026-11-25).
+   26B/31B only exist as web (-gpu) builds; they're kept for completeness but are experimental on a phone. */
+const HF_LRT = "https://huggingface.co/litert-community/";
+const NATIVE_FILES = {
+  "gemma4-e2b": ["gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm", 2588147712],
+  "gemma4-e4b": ["gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm", 3659530240],
+  "gemma4-12b": ["gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it.litertlm", 6883278368],
+  "gemma4-26b": ["gemma-4-26B-A4B-it-litert-lm/resolve/main/gemma-4-26B-A4B-it-gpu.litertlm", 16391646836, true],
+  "gemma4-31b": ["gemma-4-31B-it-litert-lm/resolve/main/gemma-4-31B-it-gpu.litertlm", 19834918516, true]
+};
+if (NATIVE) for (const c of CATALOG) {
+  const f = NATIVE_FILES[c.id]; if (!f) continue;
+  c.url = HF_LRT + f[0]; c.size = (f[1] / 1e9).toFixed(1) + " GB"; if (f[2]) c.badge = "Experimental on phone";
+}
+const isConvKind = k => k === "litert" || k === "native";   // engines that keep a live conversation between turns
+const cardById = id => CATALOG.find(c => c.id === id);
+const DETECTED_MOBILE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const isPC = () => settings.device === "pc" || (settings.device !== "phone" && !DETECTED_MOBILE);
+const ctxVal = () => +settings.ctx || (isPC() ? 16384 : 8192);
+const tagOf = c => settings.tagSel?.[c.id] || (c.id === "coder-abl" && settings.coderSize) || c.defTag;
+const groupOf = c => c.engine === "ollama" && !c.repo ? "server" : c.pc ? (c.uncensored ? "pcabl" : "pc") : c.uncensored ? "abl" : c.engine === "litert" ? "gemma" : "qwen";
+
+const EFFORTS = {
+  low:    {icon:"⚡", name:"Low",    desc:"Fastest. Short answers, no thinking.", think:false, maxTokens:384,  temperature:0.6, topP:0.9,  lookup:1, style:"Be brief: answer in 1–3 sentences or a short list."},
+  medium: {icon:"⚖️", name:"Medium", desc:"Balanced speed and quality.", think:false, maxTokens:1024, temperature:0.7, topP:0.95, lookup:2, style:"Answer clearly and directly with the key details."},
+  high:   {icon:"🔥", name:"High",   desc:"Thinks first. Better for code and tricky questions.", think:true, maxTokens:2048, temperature:0.6, topP:0.95, lookup:2, style:"Work through the problem carefully, then give a complete, well-structured answer."},
+  max:    {icon:"🚀", name:"Max",    desc:"Deepest reasoning, longest answers. Slowest and uses the most battery.", think:true, maxTokens:4096, temperature:0.5, topP:0.95, lookup:3, style:"Reason step by step, double-check facts and code, and give the most thorough and accurate answer you can."},
+  custom: {icon:"🛠", name:"Custom", desc:"Your own mix of the settings below."}
+};
+const MODES = {
+  auto:    {icon:"✨", name:"Auto",    prompt:""},
+  chat:    {icon:"💬", name:"Chat",    prompt:"Be conversational and natural."},
+  code:    {icon:"💻", name:"Code",    prompt:"You are an expert programmer. Write complete, working code in fenced code blocks with a language tag. For web apps or games, produce one self-contained HTML file with inline CSS and JS so it can run in a preview. Keep explanations short and put them after the code."},
+  write:   {icon:"✍️", name:"Write",   prompt:"You are a skilled writer. Produce polished, well-structured text that is ready to use."},
+  explain: {icon:"🎓", name:"Explain", prompt:"Explain like a great teacher: start simple, use a concrete example, then go deeper."}
+};
+const PERSONAS = {
+  default:  {name:"Helpful",              text:"You are Nebula, a helpful and knowledgeable AI assistant."},
+  direct:   {name:"Straight to the point", text:"You are Nebula. Be direct and to the point: no filler, no disclaimers, no lectures. Just the answer."},
+  buddy:    {name:"Friendly buddy",        text:"You are Nebula, a friendly, upbeat buddy. Casual tone, a bit of humor, an emoji now and then."},
+  teacher:  {name:"Patient teacher",       text:"You are Nebula, a patient teacher who explains with examples and checks understanding."},
+  engineer: {name:"Senior engineer",       text:"You are Nebula, a senior software engineer: precise, pragmatic, and focused on clean, working code."},
+  none:     {name:"None (only my instructions)", text:""}
+};
+
+const settings = Object.assign({
+  effort:"medium", mode:"auto", persona:"default", custom:"", raw:false, online:true, readPages:true,
+  ctx:0, device:"auto", tagSel:{}, memoryOn:true, autoLearn:true, memory:[], autoStart:true, lastModel:"", qwenCustom:"", ollamaUrl:"http://127.0.0.1:11434", ollamaModel:"", coderSize:"3b",
+  customEffort:{think:true, maxTokens:2048, temperature:0.7, topP:0.95, lookup:2, style:""}
+}, BAKED.settings || {}, store.get("nebula.settings", {}));
+settings.customEffort = {think:true, maxTokens:2048, temperature:0.7, topP:0.95, lookup:2, style:"", ...(settings.customEffort || {})};
+const saveSettings = () => store.set("nebula.settings", settings);
+let chats = store.get("nebula.chats", []);
+let currentId = store.get("nebula.current", null);
+function saveChats(){
+  store.set("nebula.current", currentId);
+  store.set("nebula.chats", chats);
+  if (!KV.idb && KV.ls) {   // localStorage only: drop photos if they don't fit
+    try { localStorage.setItem("nebula.chats", JSON.stringify(chats)); }
+    catch { try { localStorage.setItem("nebula.chats", JSON.stringify(chats.map(c => ({...c, messages: c.messages.map(({images, ...r}) => r)})))); } catch {} }
+  }
+}
+const cur = () => chats.find(c => c.id === currentId);
+
+function effortCfg(){
+  if (settings.effort === "custom") return {...EFFORTS.custom, ...settings.customEffort};
+  return {...EFFORTS[settings.effort]};
+}
+
+/* ================= model downloads: saved once in IndexedDB, 32 MB chunks, resumable ================= */
+const CHUNK = 32 * 1024 * 1024;
+const ckey = (id, i) => `${id}:${String(i).padStart(6, "0")}`;
+const crange = id => IDBKeyRange.bound(id + ":", id + ":\uffff");
+const modelMeta = id => IDB.get("meta", id).catch(() => null);
+async function storedModel(id){
+  const m = await modelMeta(id); if (!m?.done) return null;
+  try {
+    const parts = await IDB.getAll("chunks", crange(id));
+    const blob = new Blob(parts, {type: "application/octet-stream"});
+    if (parts.length !== m.chunks || blob.size !== m.size) { console.warn("saved model is incomplete", id); return null; }
+    return blob;
+  } catch (e) { console.warn(e); return null; }
+}
+async function deleteStored(id){ await IDB.del("chunks", crange(id)); await IDB.del("meta", id); }
+async function checkSpace(need){
+  try {
+    const est = await navigator.storage.estimate(), free = est.quota - est.usage;
+    if (need && free < need * 1.03) throw new Error(`Not enough space for this page: need ${fmtB(need)}, have ${fmtB(free)}. Free up phone storage and try again.`);
+  } catch (e) { if (/Not enough/.test(e.message)) throw e; }
+}
+async function saveModelStream({id, name, stream, total, start = 0, signal, onp, verb = "Downloading"}){
+  try { await navigator.storage.persist?.(); } catch {}
+  let idx = start, buf = [], bufLen = 0, got = start * CHUNK, last = 0;
+  const flush = async () => {
+    if (!bufLen) return;
+    await IDB.put("chunks", ckey(id, idx), new Blob(buf)); idx++; buf = []; bufLen = 0;
+    await IDB.put("meta", id, {size: total, chunks: idx, done: false, name});
+  };
+  const rd = stream.getReader();
+  try {
+    for (;;) {
+      if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
+      const {done, value} = await rd.read(); if (done) break;
+      let v = value;
+      while (v.length) {   // fixed-size chunks so an interrupted download can resume at chunk boundary
+        const take = Math.min(CHUNK - bufLen, v.length);
+        buf.push(v.subarray(0, take)); bufLen += take; got += take; v = v.subarray(take);
+        if (bufLen === CHUNK) await flush();
+      }
+      const now = performance.now();
+      if (now - last > 250) { last = now; onp(total ? got / total : 0, `${verb} ${name} (one time): ${fmtB(got)}${total ? " / " + fmtB(total) : ""}`); }
+    }
+    await flush();
+  } catch (e) {
+    try { rd.cancel(); } catch {}
+    if (e?.name === "QuotaExceededError") throw new Error("Storage for this page is full. Free up phone storage, then tap the model again to resume.");
+    throw e;   // finished chunks stay saved, so the next tap resumes
+  }
+  if (total && got !== total) throw new Error(`Download stopped early (${fmtB(got)} of ${fmtB(total)}). Tap the model again to resume.`);
+  await IDB.put("meta", id, {size: got, chunks: idx, done: true, name, savedAt: Date.now()});
+  return storedModel(id);
+}
+/* ---- fast path: parallel ranged downloads (several connections at once), each 32 MB piece saved as it lands ---- */
+async function headSize(url, signal){
+  try { const r = await fetch(url, {method: "HEAD", signal}); const n = +r.headers.get("content-length"); return r.ok && n > 0 ? n : 0; } catch (e) { if (e.name === "AbortError") throw e; return 0; }
+}
+async function fetchChunk(url, i, total, signal, onBytes){
+  const from = i * CHUNK, to = Math.min(total, from + CHUNK) - 1, want = to - from + 1;
+  for (let attempt = 1; ; attempt++) {
+    let got = 0;
+    try {
+      const r = await fetch(url, {headers: {Range: `bytes=${from}-${to}`}, signal});
+      if (r.status !== 206) { const e = new Error(`server returned HTTP ${r.status} for a ranged request`); e.noRange = r.status === 200; throw e; }
+      const rd = r.body.getReader(), parts = [];
+      for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onBytes(value.length); }
+      if (got !== want) throw new Error(`piece ${i} came back short (${got} of ${want} bytes)`);
+      return new Blob(parts);
+    } catch (e) {
+      onBytes(-got);
+      if (signal.aborted || e.noRange || attempt >= 4) throw e;
+      await new Promise(res => setTimeout(res, 700 * attempt));   // flaky mobile network: back off and retry this piece
+    }
+  }
+}
+async function parallelDownload(card, total, onp, signal){
+  const n = Math.ceil(total / CHUNK), lanes = isPC() ? 8 : 4;
+  const meta = await modelMeta(card.id);
+  let have = [];
+  if (meta && !meta.done && meta.size === total) have = Array.isArray(meta.have) ? meta.have : [...Array(meta.chunks || 0).keys()];
+  else await deleteStored(card.id).catch(() => {});
+  const haveSet = new Set(have);
+  const todo = [...Array(n).keys()].filter(i => !haveSet.has(i));
+  let bytes = [...haveSet].reduce((t, i) => t + Math.min(CHUNK, total - i * CHUNK), 0);
+  await checkSpace(total - bytes);
+  try { await navigator.storage.persist?.(); } catch {}
+  if (haveSet.size) toast(`Resuming download at ${Math.round(bytes / total * 100)}%`);
+  const t0 = performance.now(), b0 = bytes; let last = 0;
+  const tick = () => {
+    const now = performance.now(); if (now - last < 250) return; last = now;
+    const speed = (bytes - b0) / Math.max(0.5, (now - t0) / 1000);
+    onp(bytes / total, `Downloading ${card.name} (one time, ${lanes} connections): ${fmtB(bytes)} / ${fmtB(total)} · ${fmtB(speed)}/s`);
+  };
+  const ac = new AbortController(), stop = () => ac.abort();
+  signal.addEventListener("abort", stop);
+  let metaChain = Promise.resolve();
+  const worker = async () => {
+    while (todo.length) {
+      if (ac.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+      const i = todo.shift();
+      const blob = await fetchChunk(card.url, i, total, ac.signal, b => { bytes += b; tick(); });
+      await IDB.put("chunks", ckey(card.id, i), blob);
+      haveSet.add(i);
+      metaChain = metaChain.then(() => IDB.put("meta", card.id, {size: total, chunks: haveSet.size, have: [...haveSet], done: false, name: card.name}));
+    }
+  };
+  try { await Promise.all(Array.from({length: Math.min(lanes, Math.max(1, todo.length))}, worker)); }
+  catch (e) {
+    ac.abort(); await metaChain.catch(() => {});
+    if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
+    if (e?.name === "QuotaExceededError") throw new Error("Storage for this page is full. Free up space, then tap the model again to resume.");
+    throw e;
+  } finally { signal.removeEventListener("abort", stop); }
+  await metaChain;
+  await IDB.put("meta", card.id, {size: total, chunks: n, done: true, name: card.name, savedAt: Date.now()});
+  return storedModel(card.id);
+}
+
+async function gemmaSource(card, onp, signal){
+  const hit = await storedModel(card.id);
+  if (hit) { onp(1, `Loading ${card.name} from phone storage…`); return hit; }
+  if (!canSave()) throw new Error("Chrome blocks saving when the file is opened this way, so the model can't be kept. See Settings → Saving.");
+  if (!navigator.onLine) throw new Error("You're offline and this model isn't downloaded yet.");
+  onp(0, `Starting ${card.name} download…`);
+  const size = await headSize(card.url, signal);
+  if (size > CHUNK) {
+    try { return await parallelDownload(card, size, onp, signal); }
+    catch (e) {
+      if (!e.noRange) throw e;
+      console.warn("server has no range support, falling back to one connection");
+      await deleteStored(card.id).catch(() => {});
+    }
+  }
+  const meta = await modelMeta(card.id);
+  let start = meta && !meta.done && meta.chunks > 0 && meta.size ? meta.chunks : 0;
+  let r = await fetch(card.url, {signal, headers: start ? {Range: `bytes=${start * CHUNK}-`} : {}});
+  if (start && r.status !== 206) {   // server ignored the range request: start over
+    await deleteStored(card.id).catch(() => {}); start = 0;
+    if (r.status !== 200) r = await fetch(card.url, {signal});
+  }
+  if (!r.ok) throw new Error(`Download failed (HTTP ${r.status}).`);
+  if (!start) await deleteStored(card.id).catch(() => {});
+  const total = start ? meta.size : (+r.headers.get("content-length") || 0);
+  await checkSpace(total - start * CHUNK);
+  if (start) toast(`Resuming download at ${fmtB(start * CHUNK)}`);
+  return saveModelStream({id: card.id, name: card.name, stream: r.body, total, start, signal, onp});
+}
+
+/* ================= engine: lifecycle ================= */
+const E = {cur:null, busy:false, dl:null, dlNative:null, webllm:null, mlcList:null, lastErr:""};
+let cachesOK = null;
+async function cachesWork(){
+  if (cachesOK === null) { try { await caches.open("nebula-probe"); await caches.delete("nebula-probe"); cachesOK = true; } catch { cachesOK = false; } }
+  return cachesOK;
+}
+async function loadWebLLM(){
+  if (!E.webllm) E.webllm = await import(NATIVE ? "./vendor/web-llm.js" : WEBLLM_URL);   // bundled in the APK: no CDN, works offline
+  E.mlcList = E.webllm.prebuiltAppConfig?.model_list || [];
+  const idb = !(await cachesWork());   // WebLLM keeps its downloads in Cache Storage, or IndexedDB where that's blocked
+  const list = [...E.mlcList];
+  // community builds without their own engine file reuse the official one of the same architecture + quantization
+  for (const c of CATALOG.filter(c => c.baseLib && c.hf)) {
+    const base = list.find(m => m.model_id === c.baseLib);
+    if (base && !list.some(m => m.model_id === c.mlc)) list.push({...base, model: c.hf, model_id: c.mlc});
+  }
+  E.mlcList = list;
+  E.appConfig = {...E.webllm.prebuiltAppConfig, model_list: list, useIndexedDBCache: idb, cacheBackend: idb ? "indexeddb" : "cache"};
+  return E.webllm;
+}
+function showLoad(p, t, cancellable){
+  $("#loadbar").hidden = false; $("#loadfill").style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + "%";
+  $("#loadtxt").textContent = t; if (cancellable !== undefined) $("#loadCancel").hidden = !cancellable;
+  $("#hdrOrb").classList.add("busy");
+}
+function hideLoad(){ $("#loadbar").hidden = true; $("#hdrOrb").classList.remove("busy"); }
+$("#loadCancel").onclick = () => { E.dl?.abort(); if (E.dlNative) NATIVE.call("models.cancel", {id: E.dlNative}).catch(() => {}); };
+
+/* ---- native downloads: run in an Android foreground service, keep going in the background, resume after interruptions ---- */
+function nativeWatch(id, onp){
+  let off = () => {};
+  const done = new Promise((ok, no) => {
+    off = NATIVE.on("dl", d => {
+      if (d.id !== id) return;
+      if (d.state === "done") { off(); ok(); }
+      else if (d.state === "error") { off(); no(new Error(d.error || "download failed")); }
+      else if (d.state === "paused") { off(); no(new DOMException("Cancelled", "AbortError")); }
+      else onp(d);
+    });
+  });
+  return {done, off: () => off()};
+}
+async function nativeDownload(card){
+  const w = nativeWatch(card.id, d => showLoad(d.total ? d.done / d.total : 0,
+    `Downloading ${card.name} (one time, continues in background): ${fmtB(d.done)}${d.total ? " / " + fmtB(d.total) : ""}${d.speed ? " · " + fmtB(d.speed) + "/s" : ""}`, true));
+  E.dlNative = card.id;
+  try {
+    const st = await NATIVE.call("models.download", {id: card.id, url: card.url, name: card.name});
+    if (st === "done") { w.off(); return; }
+    await w.done;
+  } catch (e) { w.off(); throw e; } finally { E.dlNative = null; }
+}
+async function nativeImport(card){
+  const w = nativeWatch(card.id, d => showLoad(d.total ? d.done / d.total : 0, `Copying ${d.name} into Nebula's private storage: ${fmtB(d.done)}${d.total ? " / " + fmtB(d.total) : ""}`, true));
+  E.dlNative = card.id;
+  try { await NATIVE.call("models.import", {id: card.id}); await w.done; }
+  catch (e) { w.off(); throw e.message === "cancelled" ? new DOMException("Cancelled", "AbortError") : e; }
+  finally { E.dlNative = null; }
+}
+const nativeList = () => NATIVE.call("models.list").catch(() => []);
+
+async function unloadModel(){
+  const c = E.cur; E.cur = null;
+  try { if (c?.kind === "litert") await c.engine.delete?.(); if (c?.kind === "webllm") await c.engine.unload?.(); if (c?.kind === "native") await NATIVE.call("llm.unload"); } catch {}
+  updateHeader();
+}
+async function hasWebGPU(){
+  if (!navigator.gpu) return false;
+  try { return !!(await navigator.gpu.requestAdapter()); } catch { return false; }
+}
+async function ollamaPull(base, model, onp, signal){
+  const r = await fetch(base + "/api/pull", {method:"POST", body: JSON.stringify({model, stream: true}), signal});
+  if (!r.ok) throw new Error("Ollama download failed: " + parseErr(await r.text()));
+  for await (const j of ndjson(r)) {
+    if (j.error) throw new Error(j.error);
+    if (j.total) onp((j.completed || 0) / j.total, `Downloading ${model} (one time): ${fmtB(j.completed || 0)} / ${fmtB(j.total)}`);
+    else onp(0.01, `${model}: ${j.status || "working"}`);
+  }
+}
+async function loadModel(card, file, boot){
+  if (E.busy) return; E.busy = true; E.lastErr = "";
+  showLoad(0, "Preparing…", false);
+  try {
+    await unloadModel();
+    if (card.engine === "litert" && NATIVE) {
+      // native LiteRT-LM: model file lives in app-private storage, runs on the GPU (CPU fallback), no WebGPU needed
+      const have = (await nativeList()).find(m => m.id === card.id && m.done);
+      if (!have) {
+        if (card.file) { showLoad(0, "Pick your .litertlm file…", true); await nativeImport(card); }
+        else { if (!navigator.onLine) throw new Error("You're offline and this model isn't downloaded yet."); await nativeDownload(card); }
+      }
+      showLoad(1, `Starting ${card.name} natively… first start can take a minute`, false);
+      const off = NATIVE.on("llmload", t => showLoad(1, t, false));
+      let r; try { r = await NATIVE.call("llm.load", {id: card.id, ctx: ctxVal()}); } finally { off(); }
+      E.cur = {card, kind:"native", backend: r.backend, conv:null};
+    } else if (card.engine !== "ollama" && !(await hasWebGPU()))
+      throw new Error(NATIVE ? "WebGPU isn't available in this phone's Android System WebView, so Qwen (WebLLM) models can't run. Update \"Android System WebView\" from the Play Store, or use a Gemma model (native) or Ollama."
+                             : "WebGPU isn't available. Use Chrome on Android 12+ (check chrome://gpu), or the Ollama server option.");
+    else if (card.engine === "litert") {
+      showLoad(0.02, "Loading Gemma runtime…");
+      const lib = await import(LITERT_URL);
+      E.dl = new AbortController(); showLoad(0.02, "Checking saved model…", true);
+      let src;
+      if (file) {
+        await deleteStored("gemma-file").catch(() => {});
+        src = await saveModelStream({id: "gemma-file", name: file.name, stream: file.stream(), total: file.size, signal: E.dl.signal, onp: (p, t) => showLoad(p, t), verb: "Saving"})
+          .catch(e => { if (e.name === "AbortError") throw e; toast("Couldn't keep a copy, using the file directly this time", true); return file; });
+      } else if (card.file) {
+        src = await storedModel(card.id);
+        if (!src) throw new Error("No saved file yet: tap \"Pick file\" in Models.");
+        showLoad(1, "Loading your Gemma file from phone storage…");
+      } else src = await gemmaSource(card, (p, t) => showLoad(p, t), E.dl.signal);
+      showLoad(1, "Starting Gemma on the GPU… first start can take a minute", false);
+      GPU_LOG.last = "";
+      const engine = await lib.Engine.create({model: src, mainExecutorSettings: {maxNumTokens: ctxVal()}});
+      showLoad(1, "Testing Gemma on your GPU…");
+      try {
+        const t = await engine.createConversation({preface: {messages: [], extra_context: {enable_thinking: false}}, sessionConfig: {maxOutputTokens: 4}});
+        await t.sendMessage("Reply with OK.");
+      } catch (e) {
+        console.warn("Gemma self-test failed", e);
+        try { await engine.delete?.(); } catch {}
+        throw new Error(`Gemma couldn't run on this GPU: ${e?.message || e}${GPU_LOG.last ? ` (${GPU_LOG.last})` : ""}. Close other apps/tabs and try again, or try Qwen3 0.6B.`);
+      }
+      E.cur = {card, kind:"litert", lib, engine, conv:null};
+    } else if (card.engine === "webllm") {
+      showLoad(0.02, "Loading WebLLM runtime…");
+      const w = await loadWebLLM();
+      const id = card.custom ? settings.qwenCustom : card.mlc;
+      if (!id) throw new Error("Pick a Qwen build first.");
+      if (!E.mlcList.some(m => m.model_id === id)) throw new Error(`${id} isn't in this WebLLM version's catalog.`);
+      const info = E.mlcList.find(m => m.model_id === id);
+      const native = info?.overrides?.context_window_size || 4096;
+      let engine = null, opts = null;
+      for (const low of settings.lowMem?.[id] ? [true] : [false, true]) {
+        // small prefill chunks keep each GPU job short and small, which mobile GPUs need to avoid a reset
+        opts = low ? {context_window_size: Math.min(2048, native), prefill_chunk_size: 128} : {context_window_size: Math.min(ctxVal(), native), prefill_chunk_size: isPC() ? 1024 : 256};
+        try { await engine?.unload(); } catch {}
+        GPU_LOG.last = "";
+        engine = await w.CreateMLCEngine(id, {appConfig: E.appConfig, initProgressCallback: r => showLoad(r.progress || 0, (low ? "[low-memory] " : "") + (r.text || "Loading…"))}, opts);
+        showLoad(1, "Testing the model on your GPU…");
+        try {
+          await engine.chat.completions.create({messages: [{role:"user", content:"Reply with OK. /no_think"}], max_tokens: 4, temperature: 0});
+          break;   // GPU survived a real generation
+        } catch (e) {
+          console.warn("GPU self-test failed", low ? "(low-memory)" : "", e);
+          if (low || !ENGINE_LOST.test(String(e?.message || e))) {
+            try { await engine.unload(); } catch {}
+            throw new Error(`${card.custom ? id : card.name} crashed the phone's GPU${low ? " even in low-memory mode" : ""}${GPU_LOG.last ? ` (${GPU_LOG.last})` : ""}. Try Qwen3 0.6B or Gemma 4 E2B, close other apps/tabs, then try again.`);
+          }
+          settings.lowMem = {...(settings.lowMem || {}), [id]: true}; saveSettings();
+          toast("Your GPU needs low-memory mode for this model, retrying…");
+        }
+      }
+      E.cur = {card, kind:"webllm", engine, id, ctx: opts.context_window_size, low: !!settings.lowMem?.[id]};
+    } else {
+      const base = settings.ollamaUrl.replace(/\/+$/, "");
+      showLoad(0.05, "Connecting to Ollama…");
+      const r = await fetch(base + "/api/tags");
+      if (!r.ok) throw new Error("Ollama HTTP " + r.status);
+      const names = ((await r.json()).models || []).map(m => m.name);
+      let model;
+      if (card.repo) {
+        model = `${card.repo}:${tagOf(card)}`;
+        if (!names.includes(model)) {
+          if (boot) throw new Error(`${model} isn't downloaded in Ollama yet.`);
+          E.dl = new AbortController();
+          showLoad(0, `Downloading ${model} into Ollama (one time)…`, true);
+          await ollamaPull(base, model, (p, t) => showLoad(p, t), E.dl.signal);
+          names.push(model);
+        }
+      } else {
+        if (!names.length) throw new Error("Ollama has no models. On the server run: ollama pull gemma4:e4b");
+        if (!names.includes(settings.ollamaModel)) settings.ollamaModel = names.find(n => /gemma4|qwen3/.test(n)) || names[0];
+        model = settings.ollamaModel;
+      }
+      E.cur = {card, kind:"ollama", base, model, caps:null, names};
+    }
+    settings.lastModel = card.id; saveSettings();
+    toast(`${modelLabel()} is ready`);
+  } catch (e) {
+    E.cur = null;
+    if (e.name !== "AbortError") {
+      let msg = e.message || String(e);
+      if (card.engine === "ollama" && /fetch|network/i.test(msg)) msg = `Can't reach Ollama at ${settings.ollamaUrl}. Start it with OLLAMA_ORIGINS="*" ollama serve`;
+      E.lastErr = msg; toast("⚠ " + msg, true); console.error(e);
+    } else toast("Download paused. Tap the model again to resume.");
+  } finally { E.busy = false; E.dl = null; hideLoad(); updateHeader(); if (sheetOpen("sheetModels")) renderModels(); }
+}
+function modelLabel(){
+  const c = E.cur; if (!c) return "";
+  if (c.kind === "ollama") return c.card.repo ? `${c.card.short} ${tagOf(c.card)}` : c.model;
+  if (c.kind === "webllm") return c.card.custom ? c.id.replace(/-MLC$/, "") : c.card.name;
+  return c.card.name;   // litert + native
+}
+
+/* ================= engine: chat ================= */
+async function* ndjson(resp){
+  const rd = resp.body.getReader(), dec = new TextDecoder(); let buf = "";
+  for (;;) {
+    const {value, done} = await rd.read(); if (done) break;
+    buf += dec.decode(value, {stream:true}); let k;
+    while ((k = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1); if (line) yield JSON.parse(line); }
+  }
+  if (buf.trim()) yield JSON.parse(buf);
+}
+async function litertChat({system, history, user, eff, chatId, signal, onDelta}){
+  const c = E.cur, lib = c.lib;
+  const key = JSON.stringify([system, eff.think, eff.temperature, eff.topP, eff.maxTokens]);
+  let conv = c.conv;
+  const reuse = conv && c.convKey === key && c.convChat === chatId && c.convTurns === history.length;
+  if (!reuse) {
+    const sampler = {temperature: eff.temperature, p: eff.topP, k: 40};
+    if (lib.SamplerType?.TOP_P !== undefined) sampler.type = lib.SamplerType.TOP_P;
+    const cfg = {
+      preface: {messages: [...(system ? [{role:"system", content: system}] : []), ...history], extra_context: {enable_thinking: !!eff.think}},
+      sessionConfig: {maxOutputTokens: eff.maxTokens > 0 ? eff.maxTokens : 4096, samplerParams: sampler},
+      prefillPrefaceOnInit: true, filterChannelContentFromKvCache: true
+    };
+    try { conv = await c.engine.createConversation(cfg); }
+    catch (e) {
+      if (!history.length) throw e;   // fall back: fold earlier turns into the system text
+      cfg.preface.messages = [{role:"system", content: system + "\n\nConversation so far:\n" + history.map(m => (m.role === "user" ? "User: " : "Assistant: ") + m.content).join("\n\n")}];
+      conv = await c.engine.createConversation(cfg);
+    }
+  }
+  c.conv = null;
+  const onAbort = () => { try { conv.cancel(); } catch {} };
+  signal.addEventListener("abort", onAbort);
+  try {
+    const stream = conv.sendMessageStreaming(user);
+    for await (const chunk of stream) {
+      if (signal.aborted) break;
+      if (typeof chunk === "string") { onDelta("raw", chunk); continue; }
+      for (const it of chunk?.content || []) if (it?.type === "text" && it.text) onDelta(it.channel === "thought" ? "think" : "raw", it.text);
+      const th = chunk?.channels?.thought;
+      if (typeof th === "string" && th) onDelta("thinkMaybeFull", th);
+    }
+  } finally { signal.removeEventListener("abort", onAbort); }
+  if (signal.aborted) return;
+  Object.assign(c, {conv, convKey: key, convChat: chatId, convTurns: history.length + 2});
+  try { const b = await conv.getBenchmarkInfo(); if (b?.lastDecodeTokensPerSecond) onDelta("stats", `${b.lastDecodeTokensPerSecond.toFixed(1)} tok/s`); } catch {}
+}
+async function nativeChat({system, history, user, eff, chatId, signal, onDelta}){
+  const c = E.cur;
+  const key = JSON.stringify([system, eff.think, eff.temperature, eff.topP, eff.maxTokens]);
+  const reuse = !!c.conv && c.conv.key === key && c.conv.chat === chatId && c.conv.turns === history.length;   // continue the live KV cache
+  c.conv = null;
+  const req = uid();
+  const off = NATIVE.on("tok", d => { if (d.req === req) onDelta(d.kind === "think" ? "think" : "raw", d.t); });
+  const onAbort = () => { NATIVE.call("llm.cancel").catch(() => {}); };
+  signal.addEventListener("abort", onAbort);
+  try {
+    const r = await NATIVE.call("llm.chat", {req, system, history, user, think: !!eff.think, temperature: eff.temperature, topP: eff.topP, topK: 40,
+      maxTokens: eff.maxTokens > 0 ? eff.maxTokens : 4096, reuse});
+    if (r?.stats) onDelta("stats", r.stats);
+    if (!r?.stopped && !signal.aborted) c.conv = {key, chat: chatId, turns: history.length + 2};
+  } finally { signal.removeEventListener("abort", onAbort); off(); }
+}
+async function webllmChat({system, history, user, eff, signal, onDelta}){
+  const c = E.cur;
+  const qwen3 = /^Qwen3/i.test(c.id);
+  const sys = system + (qwen3 && !eff.think ? "\n\n/no_think" : "");   // Qwen3 soft switch lives in the system prompt, not in the user's message
+  const messages = [...(sys.trim() ? [{role:"system", content: sys.trim()}] : []), ...history, {role:"user", content: user}];
+  // prompt + answer must fit the model's context window (Qwen3 in WebLLM: 4096), so cap the answer length
+  const promptTok = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 3) + 32;
+  const room = c.ctx - promptTok;
+  if (room < 96) throw new Error("This message is too long for the model's memory. Start a new chat or attach a smaller file.");
+  const maxTokens = Math.min(eff.maxTokens > 0 ? eff.maxTokens : room, room);
+  const onAbort = () => { try { c.engine.interruptGenerate(); } catch {} };
+  signal.addEventListener("abort", onAbort);
+  try {
+    const chunks = await c.engine.chat.completions.create({
+      messages, stream: true, stream_options: {include_usage: true},
+      temperature: eff.temperature, top_p: eff.topP, max_tokens: maxTokens
+    });
+    for await (const ch of chunks) {
+      const d = ch.choices?.[0]?.delta?.content; if (d) onDelta("raw", d);
+      const tps = ch.usage?.extra?.decode_tokens_per_s; if (tps) onDelta("stats", `${ch.usage.completion_tokens} tokens · ${tps.toFixed(1)} tok/s`);
+    }
+  } finally { signal.removeEventListener("abort", onAbort); }
+}
+async function ollamaChat({system, history, user, images, eff, signal, onDelta}){
+  const c = E.cur;
+  if (!c.caps) {
+    try { const r = await fetch(c.base + "/api/show", {method:"POST", body: JSON.stringify({model: c.model})}); c.caps = (await r.json()).capabilities || []; }
+    catch { c.caps = []; }
+  }
+  const um = {role:"user", content: user};
+  if (images?.length && c.caps.includes("vision")) um.images = images;
+  const body = {model: c.model, stream: true, messages: [...(system ? [{role:"system", content: system}] : []), ...history, um],
+    options: {temperature: eff.temperature, top_p: eff.topP, num_predict: eff.maxTokens > 0 ? eff.maxTokens : -1, num_ctx: Math.max(4096, ctxVal())}};
+  if (c.caps.includes("thinking")) body.think = !!eff.think;
+  const r = await fetch(c.base + "/api/chat", {method:"POST", body: JSON.stringify(body), signal});
+  if (!r.ok) throw new Error(parseErr(await r.text()));
+  for await (const j of ndjson(r)) {
+    if (j.error) throw new Error(j.error);
+    if (j.message?.thinking) onDelta("think", j.message.thinking);
+    if (j.message?.content) onDelta("raw", j.message.content);
+    if (j.done && j.eval_count) onDelta("stats", `${j.eval_count} tokens · ${(j.eval_count / (j.eval_duration / 1e9)).toFixed(1)} tok/s`);
+  }
+}
+function engineCtx(){
+  const c = E.cur; if (!c) return 4096;
+  if (c.kind === "webllm") return c.ctx;
+  return ctxVal();
+}
+
+/* split <think>…</think> (Qwen) and Gemma channel tags out of streamed text */
+function splitThink(raw){
+  let thinking = "", content = raw;
+  for (const [o, cl] of [[/<think>/, /<\/think>/], [/<\|channel\|?>\s*thought\n?/, /<channel\|>|<\|channel\|?>\s*final\n?/]]) {
+    const mo = content.match(o); if (!mo) continue;
+    const start = mo.index, rest = content.slice(start + mo[0].length), mc = rest.match(cl);
+    if (mc) { thinking += rest.slice(0, mc.index); content = content.slice(0, start) + rest.slice(mc.index + mc[0].length); }
+    else { thinking += rest; content = content.slice(0, start); }
+  }
+  return {thinking: thinking.trim(), content: content.replace(/^\s+/, "")};
+}
+
+/* ================= offline skills: calculator + units ================= */
+function calc(expr){
+  const s = String(expr).replace(/\s+/g, "").replace(/×/g, "*").replace(/÷/g, "/").replace(/(\d),(?=\d{3}\b)/g, "$1"); let i = 0;
+  const F = {sqrt:Math.sqrt, cbrt:Math.cbrt, sin:Math.sin, cos:Math.cos, tan:Math.tan, asin:Math.asin, acos:Math.acos, atan:Math.atan, log:Math.log10, ln:Math.log, log2:Math.log2, abs:Math.abs, exp:Math.exp, floor:Math.floor, ceil:Math.ceil, round:Math.round};
+  const C = {pi:Math.PI, e:Math.E};
+  const add = () => { let v = mul(); while (s[i] === "+" || s[i] === "-") { const o = s[i++], r = mul(); v = o === "+" ? v + r : v - r; } return v; };
+  const mul = () => { let v = un(); while ((s[i] === "*" && s[i+1] !== "*") || s[i] === "/" || s[i] === "%") { const o = s[i++], r = un(); v = o === "*" ? v * r : o === "/" ? v / r : v % r; } return v; };
+  const un = () => { if (s[i] === "-") { i++; return -un(); } if (s[i] === "+") { i++; return un(); } return pow(); };
+  const pow = () => { const b = atom(); if (s[i] === "^" || (s[i] === "*" && s[i+1] === "*")) { i += s[i] === "^" ? 1 : 2; return b ** un(); } return b; };
+  const post = v => { while (s[i] === "!") { i++; if (v < 0 || v > 170 || v % 1) throw Error("bad factorial"); let r = 1; for (let k = 2; k <= v; k++) r *= k; v = r; } return v; };
+  const atom = () => {
+    if (s[i] === "(") { i++; const v = add(); if (s[i++] !== ")") throw Error("missing )"); return post(v); }
+    const n = s.slice(i).match(/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i);
+    if (n) { i += n[0].length; return post(parseFloat(n[0])); }
+    const id = s.slice(i).match(/^[a-z]+[0-9]?/i);
+    if (id) { const k = id[0].toLowerCase(); i += id[0].length;
+      if (k in C) return post(C[k]);
+      if (k in F) { if (s[i++] !== "(") throw Error(k + " needs ("); const v = add(); if (s[i++] !== ")") throw Error("missing )"); return post(F[k](v)); }
+      throw Error("unknown " + k); }
+    throw Error("unexpected " + (s[i] ?? "end"));
+  };
+  const v = add(); if (i < s.length) throw Error("unexpected " + s[i]); return v;
+}
+function tryMath(q){
+  const pct = q.match(/(-?\d+(?:\.\d+)?)\s*%\s*of\s*(-?\d+(?:\.\d+)?)/i);
+  if (pct) { const v = +pct[1] / 100 * +pct[2]; return `${pct[1]}% of ${pct[2]} = ${+v.toPrecision(12)}`; }
+  const s = q.trim().replace(/^(what('?s| is)|calculate|calc|compute|solve|evaluate)\s*/i, "").replace(/[?=\s]+$/, "").trim();
+  if (!/\d/.test(s) || !/^[\d\s+\-*/^().,%!a-z×÷]+$/i.test(s) || !/[+\-*/^%!×÷]|sqrt|sin|cos|tan|log|ln/i.test(s)) return null;
+  if (/[a-z]{2,}/i.test(s.replace(/\b(sqrt|cbrt|sin|cos|tan|asin|acos|atan|log2?|ln|abs|exp|floor|ceil|round|pi)\b/gi, ""))) return null;
+  try { const v = calc(s); return Number.isFinite(v) ? `${s} = ${+v.toPrecision(12)}` : null; } catch { return null; }
+}
+const UNITS = {
+  len:  {m:1, meter:1, meters:1, metre:1, metres:1, km:1000, kilometer:1000, kilometers:1000, kilometres:1000, cm:.01, centimeters:.01, mm:.001, millimeters:.001, mi:1609.344, mile:1609.344, miles:1609.344, ft:.3048, foot:.3048, feet:.3048, in:.0254, inch:.0254, inches:.0254, yd:.9144, yard:.9144, yards:.9144, nmi:1852},
+  mass: {kg:1, kilogram:1, kilograms:1, kilo:1, kilos:1, g:.001, gram:.001, grams:.001, mg:1e-6, lb:.45359237, lbs:.45359237, pound:.45359237, pounds:.45359237, oz:.028349523125, ounce:.028349523125, ounces:.028349523125, st:6.35029318, stone:6.35029318, t:1000, ton:1000, tons:1000, tonne:1000, tonnes:1000},
+  vol:  {l:1, liter:1, liters:1, litre:1, litres:1, ml:.001, milliliters:.001, gal:3.785411784, gallon:3.785411784, gallons:3.785411784, cup:.2365882365, cups:.2365882365, pint:.473176473, pints:.473176473, quart:.946352946, quarts:.946352946, tbsp:.01478676478, tsp:.00492892159, floz:.0295735296},
+  speed:{"km/h":1/3.6, kph:1/3.6, kmh:1/3.6, mph:.44704, "m/s":1, knot:.514444, knots:.514444},
+  data: {b:1, byte:1, bytes:1, kb:1e3, mb:1e6, gb:1e9, tb:1e12, kib:1024, mib:1048576, gib:1073741824}
+};
+const TEMP = {c:"C", celsius:"C", "°c":"C", f:"F", fahrenheit:"F", "°f":"F", k:"K", kelvin:"K"};
+function tryUnits(q){
+  const m = q.toLowerCase().match(/(-?\d+(?:[.,]\d+)?)\s*(°?[a-z/]+)\s+(?:to|in|into|as)\s+(°?[a-z/]+)/);
+  if (!m) return null;
+  const v = parseFloat(m[1].replace(",", ".")), a = m[2], b = m[3];
+  if (TEMP[a] && TEMP[b]) {
+    const toC = {C:x => x, F:x => (x - 32) * 5/9, K:x => x - 273.15}, fromC = {C:x => x, F:x => x * 9/5 + 32, K:x => x + 273.15};
+    return `${v} °${TEMP[a]} = ${+fromC[TEMP[b]](toC[TEMP[a]](v)).toFixed(2)} °${TEMP[b]}`.replace(/°K/g, "K");
+  }
+  for (const t of Object.values(UNITS)) if (a in t && b in t) return `${v} ${a} = ${+(v * t[a] / t[b]).toPrecision(8)} ${b}`;
+  return null;
+}
+
+/* ================= online skills (free, no keys, CORS-friendly) ================= */
+const getJSON = async (url, ms = 9000) => { const r = await fetch(url, {signal: AbortSignal.timeout(ms)}); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
+const WMO = {0:"clear sky",1:"mainly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"rime fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"rain showers",81:"rain showers",82:"violent rain showers",85:"snow showers",86:"heavy snow showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
+async function skillWeather(q){
+  const m = q.match(/\b(?:weather|forecast|temperature|rain(?:ing)?|snow(?:ing)?|sunny|humid(?:ity)?|wind(?:y)?)\b.*?\b(?:in|at|for)\s+([\p{L}][\p{L} .'-]{1,40})/iu);
+  if (!m) return null;
+  const city = m[1].replace(/\b(today|tomorrow|tonight|now|right now|this week|this weekend|please)\b.*$/i, "").replace(/[?.!,]+$/, "").trim();
+  if (!city) return null;
+  const g = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`);
+  const p = g.results?.[0]; if (!p) return null;
+  const w = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`);
+  const c = w.current, d = w.daily;
+  const days = d.time.map((t, i) => `${t}: ${WMO[d.weather_code[i]] || "code " + d.weather_code[i]}, ${d.temperature_2m_min[i]}–${d.temperature_2m_max[i]} °C, rain chance ${d.precipitation_probability_max[i] ?? "?"}%`).join("\n");
+  return {label:`🌦 Weather · ${p.name}`, text:`Weather for ${p.name}, ${p.admin1 || ""} ${p.country || ""} (Open-Meteo, local time ${c.time}):\nNow: ${WMO[c.weather_code] || ""}, ${c.temperature_2m} °C (feels ${c.apparent_temperature} °C), humidity ${c.relative_humidity_2m}%, wind ${c.wind_speed_10m} km/h\n${days}`, src:{title:"Open-Meteo", url:"https://open-meteo.com"}};
+}
+const CUR = {"$":"USD",usd:"USD",dollar:"USD",dollars:"USD","€":"EUR",eur:"EUR",euro:"EUR",euros:"EUR","£":"GBP",gbp:"GBP",pound:"GBP",pounds:"GBP","¥":"JPY",jpy:"JPY",yen:"JPY",inr:"INR",rupee:"INR",rupees:"INR","₹":"INR",cad:"CAD",aud:"AUD",chf:"CHF",franc:"CHF",francs:"CHF",cny:"CNY",yuan:"CNY",rmb:"CNY",krw:"KRW",won:"KRW",mxn:"MXN",peso:"MXN",pesos:"MXN",brl:"BRL",real:"BRL",reais:"BRL",pln:"PLN",zloty:"PLN",sek:"SEK",nok:"NOK",dkk:"DKK",czk:"CZK",huf:"HUF",ils:"ILS",shekel:"ILS",shekels:"ILS",sgd:"SGD",hkd:"HKD",nzd:"NZD",zar:"ZAR",rand:"ZAR",thb:"THB",baht:"THB",idr:"IDR",php:"PHP",myr:"MYR",ron:"RON",isk:"ISK",bgn:"BGN"};
+async function skillFx(q){
+  const m = q.toLowerCase().match(/([$€£¥₹])?\s*(\d[\d,]*(?:\.\d+)?)\s*([$€£¥₹]|[a-z]+)?\s+(?:to|in|into)\s+([$€£¥₹]|[a-z]+)/);
+  if (!m) return null;
+  const from = CUR[m[1] || m[3]], to = CUR[m[4]], amt = parseFloat(m[2].replace(/,/g, ""));
+  if (!from || !to || from === to) return null;
+  let rate, date;
+  try { const j = await getJSON(`https://api.frankfurter.dev/v1/latest?base=${from}&symbols=${to}`); rate = j.rates[to]; date = j.date; }
+  catch { const j = await getJSON(`https://api.frankfurter.app/latest?from=${from}&to=${to}`); rate = j.rates[to]; date = j.date; }
+  if (!rate) return null;
+  return {label:`💱 ${from}→${to}`, text:`Exchange rate (Frankfurter / ECB reference, ${date}): 1 ${from} = ${rate} ${to}. So ${amt} ${from} = ${(amt * rate).toFixed(2)} ${to}.`, src:{title:"Frankfurter (ECB rates)", url:"https://frankfurter.dev"}};
+}
+async function skillPage(q, chars){
+  const u = q.match(/https?:\/\/[^\s<>"')]+/i); if (!u || !settings.readPages) return null;
+  const r = await fetch("https://r.jina.ai/" + u[0], {signal: AbortSignal.timeout(15000)});
+  if (!r.ok) throw new Error("page reader HTTP " + r.status);
+  const t = (await r.text()).slice(0, chars);
+  return {label:"🔗 Read page", text:`Content of ${u[0]} (via r.jina.ai reader, may be truncated):\n${t}`, src:{title:new URL(u[0]).hostname, url:u[0]}};
+}
+async function skillWiki(q, n, chars){
+  const query = q.replace(/^(hey|hi|yo|bro|please|can you|could you|tell me|do you know)[, ]+/gi, "").replace(/^(who|what|when|where|which|why|how)\s+(is|are|was|were|did|does|do|many|much|old|tall|big|far|long)\s+/i, "").replace(/[?!.]+$/, "").slice(0, 200);
+  const s = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=${n}&format=json&origin=*`);
+  const hits = s.query?.search || []; if (!hits.length) return null;
+  const e = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=${n}&pageids=${hits.map(h => h.pageid).join("|")}&format=json&origin=*`);
+  const pages = hits.map(h => e.query?.pages?.[h.pageid]).filter(p => p?.extract);
+  if (!pages.length) return null;
+  return {label:`📚 Wikipedia · ${pages[0].title}`, text: pages.map(p => `Wikipedia — ${p.title} (${p.fullurl}):\n${p.extract.slice(0, chars)}`).join("\n\n"), srcs: pages.map(p => ({title:p.title, url:p.fullurl}))};
+}
+const FACTUAL = /^(who|what|when|where|which|how (old|tall|big|many|much|far|long|does|did|is))\b|\b(latest|current(ly)?|today|news|recent|price of|population|capital of|born|died|released?|president|ceo|founded|history of)\b|\b20\d\d\b/i;
+const NOT_LOOKUP = /\b(write|poem|story|code|script|function|program|app|essay|email|letter|joke|translate|rewrite|fix|debug|my |me a|i feel|i'm|i am)\b/i;
+async function runLookups(q, eff, mode, force, onNote){
+  const out = {parts: [], sources: []};
+  const add = r => { if (!r) return; out.parts.push(r.text); onNote(r.label); if (r.src) out.sources.push(r.src); if (r.srcs) out.sources.push(...r.srcs); };
+  if (eff.lookup >= 1 || force) {
+    const m = tryMath(q); if (m) add({label:"🧮 Calculated", text:"Calculator (exact): " + m});
+    const u = tryUnits(q); if (u) add({label:"📏 Converted", text:"Unit converter (exact): " + u});
+  }
+  const online = settings.online && navigator.onLine;
+  if (!online || (eff.lookup < 1 && !force)) return out;
+  const chars = eff.lookup >= 3 ? 2500 : 1400, wikiN = eff.lookup >= 3 ? 3 : 2;
+  const safe = async f => { try { add(await f()); } catch (e) { console.warn("lookup failed", e); } };
+  await Promise.all([safe(() => skillWeather(q)), safe(() => skillFx(q)), safe(() => skillPage(q, eff.lookup >= 3 ? 9000 : 5000))]);
+  const wantWiki = force || (eff.lookup >= 2 && mode !== "code" && FACTUAL.test(q) && !NOT_LOOKUP.test(q));
+  if (wantWiki && (force || !out.parts.length)) await safe(() => skillWiki(q, wikiN, chars));
+  return out;
+}
+
+/* ================= prompt building ================= */
+function resolveMode(text){
+  if (settings.mode !== "auto") return settings.mode;
+  if (/```|\b(code|coding|function|bug|error|exception|compile|script|html|css|javascript|typescript|python|java|c\+\+|c#|rust|golang|sql|regex|api|app|website|game|program|class|refactor|algorithm)\b/i.test(text)) return "code";
+  return "auto";
+}
+/* ================= memory ================= */
+/* central memory: facts about the user shared by every model and every chat */
+const memText = () => (settings.memory || []).map(m => m.t);
+function memoryBlock(){
+  if (!settings.memoryOn) return "";
+  const parts = [];
+  const facts = memText(); let used = 0; const keep = [];
+  for (let i = facts.length - 1; i >= 0 && used < 1600; i--) { keep.unshift("- " + facts[i]); used += facts[i].length + 3; }
+  if (keep.length) parts.push("What you remember about the user (long-term memory, shared across all chats):\n" + keep.join("\n"));
+  const recent = chats.filter(c => c.id !== currentId && c.title && c.title !== "New chat").slice(0, 5).map(c => "- " + c.title);
+  if (recent.length) parts.push("The user's other recent chats (titles):\n" + recent.join("\n"));
+  return parts.join("\n\n");
+}
+function addMemory(text, kind){
+  text = String(text).replace(/\s+/g, " ").trim().replace(/[\s,;:]+$/, ""); if (text.length < 3) return null;
+  if (!/[.!?]$/.test(text)) text += ".";
+  const mem = settings.memory = settings.memory || [];
+  if (kind) { const i = mem.findIndex(m => m.k === kind); if (i >= 0) mem.splice(i, 1); }
+  if (mem.some(m => m.t.toLowerCase() === text.toLowerCase())) return null;
+  mem.push({t: text, k: kind || "", at: Date.now()});
+  if (mem.length > 200) mem.splice(0, mem.length - 200);
+  saveSettings(); return text;
+}
+const clause = s => s.split(/[.,!?;\n]| and | but | because /i)[0].trim();
+const LEARN = [
+  [/\bmy name(?:'s| is)\s+([\p{L}][\p{L}' -]{1,30})/iu, m => `The user's name is ${clause(m[1])}`, "name"],
+  [/\bcall me\s+([\p{L}][\p{L}' -]{1,24})/iu, m => `Call the user "${clause(m[1])}"`, "callme"],
+  [/\bi (?:live|am based|'m based) in\s+([\p{L}][\p{L} .'-]{1,40})/iu, m => `The user lives in ${clause(m[1])}`, "home"],
+  [/\bi(?:'m| am) from\s+([\p{L}][\p{L} .'-]{1,40})/iu, m => `The user is from ${clause(m[1])}`, "from"],
+  [/\bi (?:mostly |usually |mainly |always )?(?:code in|program in|develop in|write code in)\s+([\p{L}0-9][\p{L}0-9 +#./-]{0,40})/iu, m => `The user codes in ${clause(m[1])}`, ""],
+  [/\bi(?:'m| am) (?:a|an)\s+((?:\p{L}+ ){0,2}(?:developer|programmer|engineer|student|designer|gamer|artist|teacher|doctor|nurse|writer|researcher|hacker|modder))\b/iu, m => `The user is a ${m[1].trim()}`, "job"]
+];
+function learnFrom(text){
+  if (!settings.memoryOn || !text) return [];
+  const saved = [];
+  const rem = text.match(/^\s*(?:hey |yo |bro,? |please )*(?:remember|memori[sz]e|note)(?: that| this)?[:,]?\s+([\s\S]{3,300})/i);
+  if (rem) { const t = addMemory(rem[1]); if (t) saved.push(t); }
+  const fg = text.match(/^\s*(?:please )?forget(?: that| about)?\s+(.{2,100})/i);
+  if (fg) {
+    const q = fg[1].replace(/[.!?]+$/, "").toLowerCase();
+    const before = settings.memory.length;
+    settings.memory = /^(everything|all|it all)$/.test(q) ? [] : settings.memory.filter(m => !m.t.toLowerCase().includes(q));
+    if (settings.memory.length !== before) { saveSettings(); saved.push("forgot " + (before - settings.memory.length) + " item(s)"); }
+  }
+  if (settings.autoLearn && !rem) for (const [rx, fn, kind] of LEARN) { const m = text.match(rx); if (m) { const t = addMemory(fn(m), kind); if (t) saved.push(t); } }
+  return saved;
+}
+
+const CONVO_NOTE = "You can see the earlier messages of this conversation. Use them: when the user asks what they said before, look back and answer from them. Never claim you cannot remember this conversation.";
+function buildSystem(mode, eff, digest, hasHistory){
+  const mem = memoryBlock();
+  const earlier = digest ? "Earlier in this conversation (condensed, oldest first):\n" + digest : "";
+  if (settings.raw) return [settings.custom.trim(), mem, earlier, settings.memoryOn && (hasHistory || digest) ? CONVO_NOTE : ""].filter(Boolean).join("\n\n");   // Raw mode: only the user's own instructions (+ their own memory)
+  const parts = [];
+  const p = PERSONAS[settings.persona]?.text; if (p) parts.push(p);
+  if (settings.custom.trim()) parts.push(settings.custom.trim());
+  if (MODES[mode]?.prompt) parts.push(MODES[mode].prompt);
+  if (eff.style) parts.push(eff.style);
+  const online = settings.online && navigator.onLine;
+  parts.push(`Today is ${new Date().toLocaleString(undefined, {weekday:"long", year:"numeric", month:"long", day:"numeric"})}. ` +
+    (online ? "When the user's message includes lookup results, rely on them for facts and name the source." : "The device is offline: answer from your own knowledge and say when facts may be outdated."));
+  parts.push("Format answers in Markdown. Put code in fenced code blocks with a language tag.");
+  if (hasHistory || digest) parts.push(CONVO_NOTE);
+  if (mem) parts.push(mem);
+  if (earlier) parts.push(earlier);
+  return parts.join("\n\n");
+}
+/* Fit the conversation into the model's memory: the answer may use at most ~35% of it,
+   recent messages are kept word for word, older ones are condensed instead of dropped. */
+const estTok = t => Math.ceil((t || "").length / 3.2);
+function planContext(eff, fixedText){
+  const ctx = engineCtx();
+  const want = eff.maxTokens > 0 ? eff.maxTokens : 2048;
+  const reserve = Math.max(192, Math.min(want, Math.floor(ctx * 0.35)));
+  const histTok = Math.max(0, ctx - estTok(fixedText) - reserve - 96);
+  return {ctx, reserve, histChars: Math.floor(histTok * 3.2)};
+}
+function buildHistory(msgs, budget){
+  const clean = msgs.filter(m => !(m.role === "assistant" && (!m.content || m.error)));
+  const text = m => (m.files?.length ? `[attached: ${m.files.map(f => f.name).join(", ")}]\n` : "") + (m.content || "");
+  const verbatim = Math.floor(budget * 0.8), out = []; let used = 0, k = clean.length - 1;
+  for (; k >= 0; k--) {
+    let t = text(clean[k]);
+    if (used + t.length > verbatim) {
+      if (!out.length && verbatim > 300) { t = "…" + t.slice(-(verbatim - 1)); out.unshift({role: clean[k].role, content: t}); used += t.length; k--; }
+      break;
+    }
+    used += t.length; out.unshift({role: clean[k].role, content: t});
+  }
+  let digest = "";
+  if (k >= 0) {
+    const room = Math.max(0, budget - used);
+    const lines = clean.slice(0, k + 1).map(m => `${m.role === "user" ? "User" : "You"}: ${(m.content || "").replace(/\s+/g, " ").slice(0, m.role === "user" ? 240 : 160)}`);
+    const keep = []; let n = 0;
+    for (let j = lines.length - 1; j >= 0 && n + lines[j].length + 1 <= room; j--) { keep.unshift(lines[j]); n += lines[j].length + 1; }
+    digest = (keep.length < lines.length ? `(${lines.length - keep.length} older messages omitted)\n` : "") + keep.join("\n");
+  }
+  while (out.length && out[0].role !== "user") out.shift();
+  const alt = []; for (const m of out) { if (alt.length && alt[alt.length - 1].role === m.role) alt[alt.length - 1] = m; else alt.push(m); }
+  if (alt.length && alt[alt.length - 1].role === "user") alt.pop();   // unanswered turn: keep strict user/assistant pairs
+  return {history: alt, digest};
+}
+
+/* ================= markdown + highlighting ================= */
+const KW = "abstract|and|as|assert|async|await|break|case|catch|class|const|constexpr|continue|def|default|defer|del|delete|do|elif|else|enum|except|export|extends|extern|false|False|final|finally|fn|for|from|func|function|go|goto|if|impl|implements|import|in|include|inline|interface|is|lambda|let|loop|match|mod|module|mut|namespace|new|nil|None|nonlocal|not|null|nullptr|operator|or|override|package|pass|private|protected|pub|public|raise|ref|return|select|self|Self|static|struct|super|switch|template|this|throw|throws|trait|true|True|try|type|typedef|typeof|typename|union|unsafe|use|using|var|virtual|void|volatile|where|while|with|yield|int|char|float|double|bool|auto|unsigned|signed|long|short|string|String|u8|u16|u32|u64|i32|i64|usize|f32|f64|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|JOIN|ORDER|GROUP|BY|CREATE|TABLE";
+const HASH_LANGS = /^(py|python|sh|bash|shell|zsh|rb|ruby|ya?ml|toml|r|perl|ps1|powershell|dockerfile|makefile|conf|ini|nim|elixir|ex)$/i;
+function hl(code, lang){
+  const lc = (lang || "").toLowerCase();
+  if (/^(text|txt|plain|output|log)$/.test(lc)) return esc(code);
+  const com = HASH_LANGS.test(lc) ? "#[^\\n]*" : (lc === "sql" || lc === "lua") ? "--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|<!--[\\s\\S]*?-->";
+  const str = HASH_LANGS.test(lc) ? `"""[\\s\\S]*?"""|'''[\\s\\S]*?'''|"(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'` : "\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'|`(?:\\\\.|[^`\\\\])*`";
+  const tag = /^(html?|xml|svg|vue|jsx|tsx|php)$/.test(lc) ? "<\\/?[A-Za-z][\\w-]*|\\/?>" : "(?!)";
+  const rx = new RegExp(`(${com})|(${str})|\\b(0[xX][\\da-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b|\\b(${KW})\\b|(${tag})`, "g");
+  let out = "", last = 0;
+  for (const m of code.matchAll(rx)) {
+    out += esc(code.slice(last, m.index));
+    const cls = m[1] ? "c" : m[2] ? "s" : m[3] ? "n" : m[4] ? "k" : "t";
+    out += `<span class="t-${cls}">${esc(m[0])}</span>`; last = m.index + m[0].length;
+  }
+  return out + esc(code.slice(last));
+}
+function inline(s){
+  return s.split(/(`[^`\n]+`)/g).map((p, i) => i % 2 ? "<code>" + p.slice(1, -1) + "</code>" :
+    p.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+     .replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?!\*)/g, "$1<em>$2</em>")
+     .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
+     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+  ).join("");
+}
+const RUNNABLE = /^(html|htm|svg|xml|js|javascript|jsx)$/i;
+const LIST = /^\s*([-*+]|\d+[.)])\s+/;
+function md(src){
+  const L = src.split("\n"), out = []; let i = 0;
+  while (i < L.length) {
+    const l = L[i];
+    const f = l.match(/^\s*```\s*([\w+#.-]*)/);
+    if (f) {
+      const b = []; i++; while (i < L.length && !/^\s*```\s*$/.test(L[i])) b.push(L[i++]); i++;
+      const lang = f[1] || "";
+      out.push(`<div class="cb" data-lang="${esc(lang)}"><div class="bar"><span>${esc(lang || "code")}</span>${RUNNABLE.test(lang) ? '<button class="run" data-act="run">▶ Run</button>' : ""}<button data-act="save">⤓ Save</button><button data-act="copy">Copy</button></div><pre><code>${hl(b.join("\n"), lang)}</code></pre></div>`);
+      continue;
+    }
+    const h = l.match(/^(#{1,6})\s+(.*)/);
+    if (h) { const n = Math.min(4, h[1].length); out.push(`<h${n}>${inline(esc(h[2]))}</h${n}>`); i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < L.length && /^\s*\|[\s:|-]+\|\s*$/.test(L[i + 1])) {
+      const row = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => inline(esc(c.trim())));
+      const head = row(l); i += 2; const rows = [];
+      while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) rows.push(row(L[i++]));
+      out.push("<table><tr>" + head.map(c => `<th>${c}</th>`).join("") + "</tr>" + rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</table>"); continue;
+    }
+    if (LIST.test(l)) {
+      const ord = /^\s*\d/.test(l), it = [];
+      while (i < L.length && (LIST.test(L[i]) || (/^\s{2,}\S/.test(L[i]) && it.length))) {
+        if (LIST.test(L[i])) it.push(L[i].replace(LIST, "")); else it[it.length - 1] += "\n" + L[i].trim();
+        i++;
+      }
+      const t = ord ? "ol" : "ul"; out.push(`<${t}>${it.map(x => "<li>" + inline(esc(x)).replace(/\n/g, "<br>") + "</li>").join("")}</${t}>`); continue;
+    }
+    if (/^\s*>/.test(l)) { const b = []; while (i < L.length && /^\s*>/.test(L[i])) b.push(L[i++].replace(/^\s*>\s?/, ""));
+      out.push("<blockquote>" + inline(esc(b.join("\n"))).replace(/\n/g, "<br>") + "</blockquote>"); continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { out.push("<hr>"); i++; continue; }
+    if (!l.trim()) { i++; continue; }
+    const p = [l]; i++;
+    while (i < L.length && L[i].trim() && !/^\s*(```|#{1,6}\s|>|\|)/.test(L[i]) && !LIST.test(L[i])) p.push(L[i++]);
+    out.push("<p>" + inline(esc(p.join("\n"))).replace(/\n/g, "<br>") + "</p>");
+  }
+  return out.join("");
+}
+
+/* ================= rendering ================= */
+function updateHeader(){
+  const c = E.cur;
+  $("#modelPill").classList.toggle("on", !!c);
+  $("#modelPillTxt").textContent = c ? modelLabel() : "Choose model";
+  const where = !c ? "" : c.kind === "ollama" ? "via Ollama server" : c.kind === "native" ? `native ${String(c.backend || "").replace("+spec", " ⚡")} · offline` : `on this device${c.low ? " · low-memory" : ""} · works offline`;
+  $("#engState").textContent = c ? `${modelLabel()} ${where}` : "No model running";
+  const ef = EFFORTS[settings.effort]; $("#effortPill").textContent = `${ef.icon} ${ef.name}`;
+  $("#attachBtn").title = c?.kind === "ollama" ? "Attach photo or file" : "Attach text/code file";
+}
+function renderModes(){
+  $("#modes").innerHTML = Object.entries(MODES).map(([k, m]) => `<button class="chip${settings.mode === k ? " on" : ""}" data-mode="${k}">${m.icon} ${m.name}</button>`).join("") +
+    `<button class="chip web${forceWeb ? " on" : ""}" data-web="1" title="Force a web lookup for the next message">🌐 Web</button>`;
+}
+let forceWeb = false;
+$("#modes").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.web) { forceWeb = !forceWeb; if (forceWeb && !(settings.online && navigator.onLine)) { toast("You're offline or online access is off in Settings", true); forceWeb = false; } }
+  else { settings.mode = b.dataset.mode; saveSettings(); }
+  renderModes();
+};
+const SUGGEST = [
+  ["💻", "Build a neon snake game in one HTML file"],
+  ["🐍", "Write a Python script that renames files by date"],
+  ["🌦", "What's the weather in Tokyo?"],
+  ["💱", "100 USD to EUR"],
+  ["🧠", "Explain how black holes form, simply"],
+  ["✉️", "Write a short thank-you email to my team"],
+  ["📏", "Convert 5 miles to km"],
+  ["🎯", "Quiz me on world capitals"]
+];
+function renderMsgs(){
+  const box = $("#msgs"), c = cur();
+  if (!c || !c.messages.length) {
+    box.innerHTML = `<div class="hero"><div class="orb"><i>✦</i></div><h1>What are we making?</h1><p>${E.cur ? `<b>${esc(modelLabel())}</b> is running ${E.cur.kind === "ollama" ? "on your Ollama server" : "right on this phone, so it works without internet"}. Ask anything: code, questions, writing, advice.` : "Pick a model to start. Gemma 4 and Qwen run right on your phone's GPU, private and offline after the first download."}</p>
+      ${E.cur ? "" : '<button class="cta" data-open="sheetModels">Choose a model</button>'}
+      <div class="sugg">${SUGGEST.map(([i, t]) => `<button data-sugg="${esc(t)}">${i} ${esc(t)}</button>`).join("")}</div></div>`;
+    return;
+  }
+  box.innerHTML = "";
+  const fresh = renderMsgs.seen?.id === c.id ? renderMsgs.seen.n : c.messages.length;   // animate only messages added since last render
+  c.messages.forEach((m, k) => { const el = msgEl(m, k === c.messages.length - 1); if (k >= fresh) el.classList.add("enter"); box.appendChild(el); });
+  renderMsgs.seen = {id: c.id, n: c.messages.length};
+  box.scrollTop = box.scrollHeight;
+}
+function msgEl(m, last){
+  const d = document.createElement("div");
+  d.className = "m " + (m.role === "user" ? "u" : "a");
+  if (m.role === "user") {
+    const att = (m.images || []).map(b => `<img src="data:image/png;base64,${b}" alt="">`).join("") + (m.files || []).map(f => `<span class="fchip">📄 ${esc(f.name)}</span>`).join("");
+    d.innerHTML = (att ? `<div class="att">${att}</div>` : "") + (m.content ? `<div class="b"></div>` : "");
+    if (m.content) d.querySelector(".b").textContent = m.content;
+  } else fillA(d, m, last);
+  return d;
+}
+function fillA(d, m, last){
+  const live = last && gen;
+  let h = `<div class="who"><i class="av"></i>${esc(m.model || "Nebula")}${m.mode && m.mode !== "auto" ? " · " + MODES[m.mode].icon + " " + MODES[m.mode].name : ""}</div>`;
+  if (m.notes?.length) h += `<div class="notes">${m.notes.map(n => `<span class="note">${esc(n)}</span>`).join("")}</div>`;
+  if (m.thinking) h += `<details class="think"${live && !m.content ? " open" : ""}><summary>${live && !m.content ? "Thinking…" : "Thought process"}</summary><div>${esc(m.thinking)}</div></details>`;
+  h += `<div class="md${live ? " typing" : ""}">${md(m.content || "")}</div>`;
+  if (m.error) h += `<div class="err">⚠ ${esc(m.error)}</div>`;
+  if (!live) {
+    h += `<div class="foot"><button data-act="copyAll">Copy</button>${last ? '<button data-act="regen">↻ Retry</button>' : ""}<span>${[m.stopped ? "stopped" : "", m.stats || ""].filter(Boolean).map(esc).join(" · ")}</span>`;
+    h += (m.sources || []).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join("") + "</div>";
+  }
+  d.innerHTML = h;
+}
+let renderTimer = null;
+function scheduleRender(m){
+  if (renderTimer) return;
+  renderTimer = setTimeout(() => {   // ~12 fps: smooth enough, easy on the battery
+    renderTimer = null;
+    const box = $("#msgs"), el = box.lastElementChild; if (!el) return;
+    const near = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+    const tb = el.querySelector("details.think div"), tbAtEnd = !tb || tb.scrollHeight - tb.scrollTop - tb.clientHeight < 40;
+    fillA(el, m, true);
+    const nb = el.querySelector("details.think div"); if (nb && tbAtEnd) nb.scrollTop = nb.scrollHeight;
+    if (near) box.scrollTop = box.scrollHeight;
+  }, 80);
+}
+
+/* ================= code actions ================= */
+const EXT = {python:"py", py:"py", javascript:"js", js:"js", typescript:"ts", ts:"ts", html:"html", htm:"html", css:"css", json:"json", bash:"sh", sh:"sh", shell:"sh", c:"c", cpp:"cpp", "c++":"cpp", csharp:"cs", "c#":"cs", cs:"cs", java:"java", kotlin:"kt", kt:"kt", go:"go", rust:"rs", rs:"rs", ruby:"rb", php:"php", swift:"swift", sql:"sql", yaml:"yml", yml:"yml", xml:"xml", svg:"svg", lua:"lua", md:"md", markdown:"md", jsx:"jsx", tsx:"tsx", dart:"dart"};
+let lastRun = "";
+function runCode(code, lang){
+  lang = lang.toLowerCase();
+  let html;
+  if (/^(js|javascript|jsx)$/.test(lang)) {
+    html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;font:13px/1.5 ui-monospace,monospace;background:#0b0d10;color:#e6e6e6"><pre id="o" style="padding:12px;white-space:pre-wrap;margin:0"></pre><script>const o=document.getElementById("o");const w=(p)=>(...a)=>{o.textContent+=p+a.map(x=>typeof x==="object"?JSON.stringify(x,null,2):String(x)).join(" ")+"\\n"};console.log=w("");console.info=w("");console.warn=w("⚠ ");console.error=w("✖ ");addEventListener("error",e=>console.error(e.message));<\/script><script>${code.replace(/<\/script/gi, "<\\/script")}<\/script>`;
+  } else html = /^(svg|xml)$/.test(lang) ? `<!doctype html><body style="margin:0;display:grid;place-items:center;min-height:100vh">${code}` : code;
+  lastRun = html; $("#runFrame").srcdoc = html; openSheet("sheetRun");
+}
+$("#runReload").onclick = () => { $("#runFrame").srcdoc = ""; requestAnimationFrame(() => $("#runFrame").srcdoc = lastRun); };
+function download(name, text, type = "text/plain"){
+  if (NATIVE) {   // WebView can't do <a download>: save natively into Downloads/Nebula
+    NATIVE.call("file.save", {name, mime: type, text}).then(w => toast("⤓ Saved to " + w), e => toast("Save failed: " + e.message, true));
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function copy(text, btn){
+  try { if (NATIVE) await NATIVE.call("clip.copy", {text}); else await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch {} t.remove(); }
+  if (btn) { const o = btn.textContent; btn.textContent = "✓ Copied"; setTimeout(() => btn.textContent = o, 1200); }
+}
+$("#msgs").addEventListener("click", e => {
+  const s = e.target.closest("[data-sugg]"); if (s) { $("#input").value = s.dataset.sugg; autosize(); send(); return; }
+  const o = e.target.closest("[data-open]"); if (o) { openSheet(o.dataset.open); return; }
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const cb = b.closest(".cb");
+  if (cb) {
+    const code = cb.querySelector("code").textContent, lang = cb.dataset.lang || "txt";
+    if (b.dataset.act === "copy") copy(code, b);
+    if (b.dataset.act === "save") download(`nebula-${Date.now().toString(36)}.${EXT[lang.toLowerCase()] || "txt"}`, code);
+    if (b.dataset.act === "run") runCode(code, lang);
+    return;
+  }
+  const c = cur(); if (!c) return;
+  const last = c.messages[c.messages.length - 1];
+  if (b.dataset.act === "copyAll") { const idx = [...$("#msgs").children].indexOf(b.closest(".m")); copy(c.messages[idx]?.content ?? "", b); }
+  if (b.dataset.act === "regen" && !gen) { if (last?.role === "assistant") c.messages.pop(); if (E.cur && isConvKind(E.cur.kind)) E.cur.conv = null; generate(c); }
+});
+
+/* ================= sending ================= */
+let gen = null, wakeLock = null;
+const ENGINE_LOST = /not loaded|reload\(model\)|device (was |is |has been )?lost|GPUDevice|device.*destroyed|context lost|engine.*(deleted|disposed)|DXGI|out of memory/i;
+let attachments = [];
+function autosize(){ const t = $("#input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; }
+function renderAttachments(){
+  $("#attachments").innerHTML = attachments.map((a, i) => `<div>${a.kind === "image" ? `<img src="data:image/png;base64,${a.b64}" alt="">` : `<span class="fchip">📄 ${esc(a.name)}</span>`}<button data-i="${i}" aria-label="Remove">✕</button></div>`).join("");
+}
+$("#attachments").onclick = e => { const i = e.target.dataset.i; if (i !== undefined) { attachments.splice(+i, 1); renderAttachments(); } };
+$("#attachBtn").onclick = () => { $("#fileIn").accept = E.cur?.kind === "ollama" ? "image/*,text/*,.md,.json,.csv,.log,.py,.js,.ts,.html,.css,.c,.cpp,.h,.hpp,.cs,.java,.kt,.go,.rs,.rb,.php,.swift,.sql,.yml,.yaml,.toml,.ini,.sh,.lua" : "text/*,.md,.json,.csv,.log,.py,.js,.ts,.html,.css,.c,.cpp,.h,.hpp,.cs,.java,.kt,.go,.rs,.rb,.php,.swift,.sql,.yml,.yaml,.toml,.ini,.sh,.lua"; $("#fileIn").click(); };
+$("#fileIn").onchange = async e => {
+  for (const f of e.target.files) {
+    if (f.type.startsWith("image/")) {
+      if (E.cur?.kind !== "ollama") { toast("Photos work with the Ollama engine (vision). On-device engines here are text-only.", true); continue; }
+      const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(f); });
+      attachments.push({kind:"image", name:f.name, b64});
+    } else {
+      if (f.size > 2e6) { toast(`${f.name} is too big (max 2 MB)`, true); continue; }
+      attachments.push({kind:"text", name:f.name, text: await f.text()});
+    }
+  }
+  e.target.value = ""; renderAttachments();
+};
+$("#input").addEventListener("input", autosize);
+$("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } });
+$("#sendBtn").onclick = () => gen ? gen.ac.abort() : send();
+function setSending(on){ const b = $("#sendBtn"); b.classList.toggle("stop", on); b.textContent = on ? "■" : "➤"; b.setAttribute("aria-label", on ? "Stop" : "Send"); $("#hdrOrb").classList.toggle("busy", on); }
+
+async function send(){
+  if (gen) return;
+  const text = $("#input").value.trim();
+  if (!text && !attachments.length) return;
+  if (!E.cur) { toast(E.busy ? "Model is still loading…" : "Pick a model first"); if (!E.busy) openSheet("sheetModels"); return; }
+  let c = cur();
+  if (!c) { c = {id: uid(), title: "New chat", messages: []}; chats.unshift(c); currentId = c.id; }
+  const files = attachments.filter(a => a.kind === "text").map(a => ({name:a.name, text:a.text.slice(0, 60000)}));
+  const images = attachments.filter(a => a.kind === "image").map(a => a.b64);
+  const um = {role:"user", content:text}; if (files.length) um.files = files; if (images.length) um.images = images;
+  c.messages.push(um);
+  if (c.title === "New chat") c.title = (text || files[0]?.name || "Photo").replace(/\s+/g, " ").slice(0, 60);
+  chats = [c, ...chats.filter(x => x !== c)];
+  $("#input").value = ""; attachments = []; renderAttachments(); autosize();
+  await generate(c);
+}
+async function generate(c){
+  const um = [...c.messages].reverse().find(m => m.role === "user"); if (!um) return;
+  const eff = effortCfg(), mode = resolveMode(um.content + " " + (um.files || []).map(f => f.name).join(" "));
+  const a = {role:"assistant", content:"", thinking:"", raw:"", chThink:"", model: modelLabel(), mode, notes:[], sources:[]};
+  if (!um.learned) { um.learned = true; for (const t of learnFrom(um.content)) a.notes.push(t.startsWith("forgot") ? "🧠 Memory: " + t : "🧠 Remembered: " + t); }
+  c.messages.push(a);
+  const force = forceWeb; forceWeb = false; renderModes();
+  gen = {ac: new AbortController()}; setSending(true); renderMsgs(); saveChats();
+  try { if (NATIVE) NATIVE.call("screen.keepOn", {on: true}).catch(() => {}); else wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+  const onDelta = (kind, t) => {
+    if (kind === "raw") a.raw += t;
+    else if (kind === "think") a.chThink += t;
+    else if (kind === "thinkMaybeFull") a.chThink = t.startsWith(a.chThink) ? t : a.chThink + t;
+    else if (kind === "stats") { a.stats = t; return; }
+    const sp = splitThink(a.raw); a.content = sp.content; a.thinking = (a.chThink + (sp.thinking ? "\n" + sp.thinking : "")).trim();
+    scheduleRender(a);
+  };
+  try {
+    const look = await runLookups(um.content, eff, mode, force, label => { a.notes.push(label); scheduleRender(a); });
+    a.sources = look.sources;
+    let user = um.content || "(see attached)";
+    if (um.files?.length) user = um.files.map(f => `Attached file "${f.name}":\n\`\`\`\n${f.text}\n\`\`\``).join("\n\n") + "\n\n" + user;
+    if (look.parts.length) user = `Lookup results (tools/internet, fetched just now; use if relevant and mention the source):\n${look.parts.join("\n\n")}\n\nUser message:\n${user}`;
+    const prev = c.messages.slice(0, c.messages.indexOf(um));
+    const plan = planContext(eff, buildSystem(mode, eff) + user);
+    const {history, digest} = buildHistory(prev, plan.histChars);
+    const effRun = {...eff, maxTokens: plan.reserve};
+    const args = {system: buildSystem(mode, eff, digest, history.length > 0), history, user, images: um.images, eff: effRun, chatId: c.id, signal: gen.ac.signal, onDelta};
+    const call = () => {
+      if (!E.cur) throw new Error("No model is running. Open Models and tap Run.");
+      return E.cur.kind === "native" ? nativeChat(args) : E.cur.kind === "litert" ? litertChat(args) : E.cur.kind === "webllm" ? webllmChat(args) : ollamaChat(args);
+    };
+    try { await call(); }
+    catch (e) {
+      if (gen.ac.signal.aborted || !E.cur || E.cur.kind === "ollama") throw e;
+      const reset = () => { a.raw = ""; a.chThink = ""; a.content = ""; a.thinking = ""; scheduleRender(a); };
+      if (!ENGINE_LOST.test(String(e?.message || e))) {
+        // other runtime hiccup (e.g. stale chat state after a stop): reset the model's chat state, retry once
+        console.warn("chat failed, resetting state and retrying once", e);
+        if (E.cur.kind === "webllm") { try { await E.cur.engine.resetChat?.(); } catch {} } else E.cur.conv = null;
+        a.notes.push("🔄 Recovered"); reset();
+        await call();
+      } else {
+        // the GPU dropped the model (Android GPU reset / memory): reload from phone storage, retry once, never loop
+        console.warn("engine lost, reloading once", e);
+        const card = E.cur.card, wasLow = E.cur.low, id = E.cur.id;
+        if (E.cur.kind === "webllm" && !wasLow) { settings.lowMem = {...(settings.lowMem || {}), [id]: true}; saveSettings(); a.notes.push("🪫 Low-memory mode on"); }
+        else if (E.cur.kind === "webllm") {
+          await unloadModel();
+          throw new Error(`${card.custom ? id : card.name} keeps crashing the phone's GPU${GPU_LOG.last ? ` (${GPU_LOG.last})` : ""}. Switch to Qwen3 0.6B or Gemma 4 E2B in Models.`);
+        }
+        a.notes.push("♻️ GPU reset, model reloaded"); reset();
+        await loadModel(card);
+        if (gen.ac.signal.aborted) throw new DOMException("Stopped", "AbortError");
+        if (!E.cur) throw new Error(E.lastErr || "The model couldn't be reloaded. Open Models and tap Run.");
+        await call();
+      }
+    }
+    if (!a.content && !gen.ac.signal.aborted) a.error = a.thinking
+      ? "It spent the whole answer budget thinking. Tap Retry, or use Medium/Low effort (no thinking) for quick questions."
+      : "The model returned no text. Tap Retry, or switch to Gemma 4 E2B in Models.";
+  } catch (e) {
+    if (gen.ac.signal.aborted || e.name === "AbortError") a.stopped = true;
+    else { a.error = e.message || String(e); console.error(e); if (isConvKind(E.cur?.kind)) E.cur.conv = null; }
+  }
+  if (gen.ac.signal.aborted) { a.stopped = true; if (isConvKind(E.cur?.kind)) E.cur.conv = null; }
+  clearTimeout(renderTimer); renderTimer = null;
+  delete a.raw; delete a.chThink;
+  gen = null; setSending(false); saveChats(); renderMsgs();
+  try { if (NATIVE) NATIVE.call("screen.keepOn", {on: false}).catch(() => {}); await wakeLock?.release(); } catch {} wakeLock = null;
+}
+
+/* ================= sheets ================= */
+const sheetOpen = id => $("#" + id).classList.contains("open");
+function openSheet(id){
+  document.querySelectorAll(".sheet.open").forEach(s => s.classList.remove("open"));
+  if (id === "sheetModels") renderModels();
+  if (id === "sheetEffort") renderEffort();
+  if (id === "sheetSettings") renderSettings();
+  if (id === "sheetHist") renderHist();
+  $("#" + id).classList.add("open"); $("#scrim").classList.add("on");
+  try { if (!history.state?.sheet) history.pushState({sheet:1}, ""); } catch {}
+}
+function closeSheets(fromPop){
+  const had = document.querySelector(".sheet.open");
+  document.querySelectorAll(".sheet.open").forEach(s => s.classList.remove("open")); $("#scrim").classList.remove("on");
+  if (id_is_run(had)) $("#runFrame").srcdoc = "";
+  if (!fromPop && had) { try { if (history.state?.sheet) history.back(); } catch {} }
+}
+const id_is_run = el => el && el.id === "sheetRun";
+addEventListener("popstate", () => closeSheets(true));
+$("#scrim").onclick = () => closeSheets();
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeSheets());
+$("#modelPill").onclick = () => openSheet("sheetModels");
+$("#effortPill").onclick = () => openSheet("sheetEffort");
+$("#gearBtn").onclick = () => openSheet("sheetSettings");
+$("#histBtn").onclick = () => openSheet("sheetHist");
+
+/* ----- models sheet ----- */
+const dots = n => `<span class="dots">${[1,2,3,4,5].map(k => `<i class="${k <= n ? "f" : ""}"></i>`).join("")}</span>`;
+const installed = {}, partial = {}, dlActive = {};
+async function refreshInstalled(){
+  if (NATIVE) {
+    const list = await nativeList();
+    for (const c of CATALOG.filter(c => c.engine === "litert")) {
+      const m = list.find(x => x.id === c.id);
+      installed[c.id] = !!m?.done; dlActive[c.id] = !!m?.active;
+      partial[c.id] = m && !m.done && m.size ? Math.min(99, Math.round(m.got / m.size * 100)) : 0;
+      if (m?.done) c.savedSize = m.size;
+    }
+  } else for (const c of CATALOG.filter(c => c.engine === "litert")) {
+    const m = await modelMeta(c.id);
+    installed[c.id] = !!m?.done;
+    partial[c.id] = m && !m.done && m.size ? Math.min(99, Math.round(m.chunks * CHUNK / m.size * 100)) : 0;
+    if (m?.done) c.savedSize = m.size;
+  }
+  if (E.webllm || navigator.onLine) {
+    try {
+      const w = await loadWebLLM();
+      for (const c of CATALOG.filter(c => c.engine === "webllm")) {
+        const id = c.custom ? settings.qwenCustom : c.mlc;
+        installed[c.id] = id ? await w.hasModelInCache(id, E.appConfig).catch(() => false) : false;
+        const info = E.mlcList.find(m => m.model_id === id);
+        if (info?.vram_required_MB) c.size = `~${(info.vram_required_MB / 1024).toFixed(1)} GB VRAM`;
+      }
+    } catch {}
+  }
+}
+let gpuInfo = "checking…";
+async function renderModels(skipRefresh){
+  const body = $("#modelsBody");
+  const card = c => {
+    const act = E.cur?.card.id === c.id, inst = installed[c.id];
+    let extra = "";
+    if (c.custom) extra = `<div class="field"><select id="qwenSel">${(E.mlcList || []).filter(m => /qwen/i.test(m.model_id)).map(m => `<option value="${esc(m.model_id)}"${m.model_id === settings.qwenCustom ? " selected" : ""}>${esc(m.model_id)}${m.vram_required_MB ? ` · ${(m.vram_required_MB / 1024).toFixed(1)} GB` : ""}</option>`).join("") || "<option value=''>Go online once to load the list</option>"}</select></div>`;
+    if (c.repo) extra = `<label class="field">Size<select data-tagcard="${c.id}">${c.tags.map(([t, d]) => `<option value="${t}"${tagOf(c) === t ? " selected" : ""}>${t} · ${d}</option>`).join("")}</select></label><div class="hint">Uses Ollama at <b>${esc(settings.ollamaUrl)}</b> (change it in the Ollama server card). ${isPC()
+      ? `PC: install Ollama from ollama.com. On Windows run <code>setx OLLAMA_ORIGINS "*"</code> once and restart Ollama (Mac/Linux: <code>OLLAMA_ORIGINS="*" ollama serve</code>).`
+      : `Phone: install Termux, run <code>pkg install ollama</code>, then <code>OLLAMA_ORIGINS="*" ollama serve</code>.`} Nebula downloads the model the first time.</div>`;
+    else if (c.engine === "ollama") extra = `<div class="grid2"><label class="field">Server URL<input type="url" id="olUrl" value="${esc(settings.ollamaUrl)}"></label><label class="field">Model tag<input type="text" id="olModel" list="olList" value="${esc(settings.ollamaModel)}" placeholder="gemma4:e4b"></label></div><datalist id="olList">${(E.cur?.names || ["gemma4:e4b","gemma4:12b","gemma4:26b","gemma4:31b","qwen3.6:27b","qwen3.6:35b"]).map(n => `<option value="${esc(n)}">`).join("")}</datalist><div class="hint">Start the server with <code>OLLAMA_ORIGINS="*" ollama serve</code>. For another device, use its LAN IP and also set <code>OLLAMA_HOST=0.0.0.0</code>.</div>`;
+    const tags = c.engine === "ollama" ? "" : `<div class="tags">${c.pc && !isPC() ? '<span class="tag" style="color:#ffb86b">⚠️ heavy for phones</span>' : ""}<span class="tag">${inst ? "💾 saved" + (c.savedSize ? " · " + fmtB(c.savedSize) : "") : "⤓ " + esc(c.size)}</span><span class="tag">RAM ${esc(c.ram)}</span>${c.engine === "webllm" ? '<span class="tag">WebLLM · WebGPU</span>' : NATIVE ? '<span class="tag tag-n">⚡ Native GPU</span>' : '<span class="tag">LiteRT-LM</span>'}</div>`;
+    const meter = c.speed ? `<div class="meter"><span>Speed ${dots(c.speed)}</span><span>Smarts ${dots(c.smarts)}</span></div>` : "";
+    const runLabel = c.repo ? "Download & connect" : c.engine === "ollama" ? "Connect" : c.file ? (inst ? "Run" : "Pick file") : inst ? "Run (saved)" : dlActive[c.id] ? `Downloading… ${partial[c.id]}% · show` : partial[c.id] ? `Resume download (${partial[c.id]}%)` : "Download once & run";
+    const acts = act
+      ? `<button class="btn okb" disabled>Running ✓</button><button class="btn" data-off>Turn off</button>${c.engine !== "ollama" ? `<button class="btn" data-del="${c.id}">Delete</button>` : ""}`
+      : `<button class="btn pri" data-run="${c.id}"${E.busy ? " disabled" : ""}>${runLabel}</button>${inst ? `<button class="btn" data-del="${c.id}">Delete</button>` : ""}`;
+    return `<div class="card${act ? " act" : ""}"><div class="top"><div class="ic">${c.icon}</div><div style="flex:1;min-width:0"><h3>${esc(c.name)}${c.badge ? `<span class="badge">${esc(c.badge)}</span>` : ""}${inst ? '<span class="badge inst">Installed</span>' : ""}</h3><p>${esc(c.desc)}</p>${tags}${meter}</div></div>${extra}<div class="acts">${acts}</div></div>`;
+  };
+  const est = await navigator.storage?.estimate?.().catch(() => null);
+  body.innerHTML = `<p class="hint">GPU: ${esc(gpuInfo)}${est ? ` · Storage used ${fmtB(est.usage)} of ${fmtB(est.quota)}` : ""}</p>
+    ${(() => {
+      const sec = (g, title) => `<h4 style="margin:18px 0 8px">${title}</h4>` + CATALOG.filter(c => groupOf(c) === g).map(card).join("");
+      const pcPart = sec("pc", "🖥️ PC · in the app (uses your graphics card)") + sec("pcabl", "🔓 PC · uncensored");
+      const light = sec("gemma", "💎 Gemma 4 · light") + sec("qwen", "🐉 Qwen · light") + sec("abl", "🔓 Uncensored · light");
+      return isPC()
+        ? `<p class="hint">🖥️ PC mode${settings.device === "auto" ? " (detected)" : ""}. Bigger memory settings, faster GPU steps.</p>` + pcPart + light + sec("server", "🔌 Any model via Ollama")
+        : light + `<p class="hint" style="margin-top:18px">⚠️ The PC models below also run on this phone, but they're heavy: expect slow answers, and the biggest ones can run out of memory. Gemma 4 12B is the most realistic on a 12 GB phone. The Ollama ones run on your PC (or Termux) instead.</p>` + pcPart + sec("server", "🔌 Any model via Ollama");
+    })()}
+    <p class="hint">💾 Each model downloads <b>once</b> and is saved on this device. Big downloads use several parallel connections and resume if interrupted.${NATIVE ? " Gemma downloads run natively in the background (see the notification), so you can leave the app." : ""} Next time it loads from storage, no internet needed.</p>`;
+  if (!skipRefresh) { await refreshInstalled(); if (sheetOpen("sheetModels")) renderModels(true); }
+}
+$("#modelsBody").addEventListener("change", e => {
+  if (e.target.id === "qwenSel") { settings.qwenCustom = e.target.value; saveSettings(); }
+  if (e.target.dataset.tagcard) { settings.tagSel = {...(settings.tagSel || {}), [e.target.dataset.tagcard]: e.target.value}; saveSettings(); }
+  if (e.target.id === "olUrl") { settings.ollamaUrl = e.target.value.trim() || "http://127.0.0.1:11434"; saveSettings(); }
+  if (e.target.id === "olModel") { settings.ollamaModel = e.target.value.trim(); saveSettings(); if (E.cur?.kind === "ollama") { E.cur.model = settings.ollamaModel; E.cur.caps = null; updateHeader(); } }
+});
+$("#modelsBody").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.run) {
+    const c = cardById(b.dataset.run);
+    if (c.pc && !isPC() && c.engine !== "ollama" && !confirm(`${c.name} is a PC-size model (${c.ram}). On a phone it can be slow or run out of memory and close the tab. Try anyway?`)) return;
+    if (c.custom) { const sel = $("#qwenSel"); if (sel?.value) { settings.qwenCustom = sel.value; saveSettings(); } }
+    if (c.file && !installed[c.id] && !NATIVE) { $("#gemmaFileIn").click(); return; }
+    closeSheets(); loadModel(c);
+  }
+  if (b.dataset.off !== undefined) { await unloadModel(); toast("Model turned off"); renderModels(); renderMsgs(); }
+  if (b.dataset.del) {
+    const c = cardById(b.dataset.del);
+    if (!confirm(`Delete ${c.name} from this phone?`)) return;
+    if (E.cur?.card.id === c.id) await unloadModel();
+    try {
+      if (c.engine === "litert") await (NATIVE ? NATIVE.call("models.delete", {id: c.id}) : deleteStored(c.id));
+      else { const w = await loadWebLLM(); await w.deleteModelAllInfoInCache(c.custom ? settings.qwenCustom : c.mlc, E.appConfig); }
+      toast(`${c.name} deleted`);
+    } catch (err) { toast("Delete failed: " + err.message, true); }
+    renderModels();
+  }
+});
+$("#gemmaFileIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) { closeSheets(); loadModel(cardById("gemma-file"), f); } };
+
+/* ----- effort sheet ----- */
+function renderEffort(){
+  const ce = settings.customEffort;
+  $("#effortBody").innerHTML = Object.entries(EFFORTS).map(([k, ef]) => `<button class="ef${settings.effort === k ? " on" : ""}" data-ef="${k}"><span class="ic">${ef.icon}</span><span><b>${ef.name}</b><small>${esc(ef.desc)}${k !== "custom" ? ` · ${ef.think ? "thinking on" : "no thinking"} · up to ${ef.maxTokens} tokens` : ""}</small></span></button>`).join("") +
+  `<div id="customBox" class="sec"${settings.effort === "custom" ? "" : " hidden"}>
+    <h4>🛠 Custom effort</h4>
+    <label class="row">🧠 Thinking (reason before answering)<input type="checkbox" data-ce="think"${ce.think ? " checked" : ""}></label>
+    <label class="field">Max answer length: <b id="ceTokV">${ce.maxTokens}</b> tokens<input type="range" min="128" max="8192" step="128" data-ce="maxTokens" value="${ce.maxTokens}"></label>
+    <label class="field">Creativity (temperature): <b id="ceTempV">${ce.temperature}</b><input type="range" min="0" max="1.5" step="0.05" data-ce="temperature" value="${ce.temperature}"></label>
+    <label class="field">Top-p: <b id="ceTopV">${ce.topP}</b><input type="range" min="0.1" max="1" step="0.01" data-ce="topP" value="${ce.topP}"></label>
+    <label class="field">Lookups<select data-ce="lookup">${[["0","Off (pure model)"],["1","Offline tools only (math, units)"],["2","+ Web for facts, weather, money"],["3","Deep: more sources, longer extracts"]].map(([v, t]) => `<option value="${v}"${+v === ce.lookup ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label class="field">How to answer (style)<textarea class="ta" data-ce="style" placeholder="e.g. Answer in bullet points, then a one-line summary.">${esc(ce.style)}</textarea></label>
+  </div>`;
+}
+$("#effortBody").addEventListener("click", e => {
+  const b = e.target.closest("[data-ef]"); if (!b) return;
+  settings.effort = b.dataset.ef; saveSettings(); updateHeader(); renderEffort();
+  if (settings.effort !== "custom") setTimeout(closeSheets, 180);
+});
+$("#effortBody").addEventListener("input", e => {
+  const k = e.target.dataset.ce; if (!k) return;
+  const ce = settings.customEffort;
+  ce[k] = e.target.type === "checkbox" ? e.target.checked : k === "style" ? e.target.value : +e.target.value;
+  if (k === "maxTokens") $("#ceTokV").textContent = ce.maxTokens;
+  if (k === "temperature") $("#ceTempV").textContent = ce.temperature;
+  if (k === "topP") $("#ceTopV").textContent = ce.topP;
+  saveSettings();
+});
+
+/* ----- settings sheet ----- */
+function renderSettings(){
+  $("#settingsBody").innerHTML = `
+  <div><h4>🌐 Online access</h4>
+    <label class="row">Look things up online when internet is available<input type="checkbox" data-s="online"${settings.online ? " checked" : ""}></label>
+    <label class="row">Read web links I paste (via r.jina.ai)<input type="checkbox" data-s="readPages"${settings.readPages ? " checked" : ""}></label>
+    <p class="hint">Nebula has no content filter of its own: what you see is exactly what the model writes, steered by your instructions below. Uses Wikipedia (facts), Open-Meteo (weather), Frankfurter (exchange rates) and r.jina.ai (pages you link). Only the lookup query leaves the phone, and only when it helps. Turn it off to keep everything on the device. Math and unit conversions always run offline.</p></div>
+  <div class="sec"><h4>🗣 Personality</h4>
+    <label class="field"><select data-s="persona">${Object.entries(PERSONAS).map(([k, p]) => `<option value="${k}"${settings.persona === k ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label class="row">🧾 Raw mode: send only my instructions (no built-in persona, style or formatting rules)<input type="checkbox" data-s="raw"${settings.raw ? " checked" : ""}></label>
+    <label class="field">📝 Custom instructions (added to every chat)<textarea class="ta" data-s="custom" placeholder="e.g. Call me bro. I'm a C++ dev on Windows; prefer modern C++20. Keep answers tight.">${esc(settings.custom)}</textarea></label>
+    <details><summary class="hint" style="cursor:pointer">👁 Show exactly what the AI is told</summary><div class="prev" id="sysPrev"></div></details></div>
+  ${NATIVE ? `<div class="sec"><h4>🔒 Privacy &amp; security</h4>
+    <label class="row">🔐 Lock the app with fingerprint / PIN<input type="checkbox" data-np="lock"></label>
+    <label class="row">🙈 Hide from recent apps &amp; block screenshots<input type="checkbox" data-np="secure"></label>
+    <label class="field">🤗 Hugging Face token (only for gated or private models)<input type="password" id="hfTok" autocomplete="off" placeholder="hf_…"></label>
+    <div class="acts"><button class="btn pri" id="hfSave">Save token</button><button class="btn" id="hfClear">Remove token</button></div>
+    <p class="hint" id="privStat">Checking…</p>
+    <p class="hint">Keys and tokens are stored in Android's private app storage. They never go into chats, exports, settings backups or cloud backup (backup is disabled for this app), and the token is only sent to huggingface.co, never to the CDNs it redirects to. Chats, memory and models stay on this phone.</p></div>` : ""}
+  <div class="sec"><h4>⚙️ Engine</h4>
+    ${NATIVE ? `<label class="row">⚡ Gemma on the GPU (off = CPU only, slower but uses less memory)<input type="checkbox" data-np="gpu"></label>
+    <label class="row">🚀 Speculative decoding (faster Gemma replies; auto-off if the model doesn't support it)<input type="checkbox" data-np="spec"></label>
+    <p class="hint" id="devInfo"></p>` : ""}
+    <label class="field">Device<select data-s="device">${[["auto", `Auto (detected: ${DETECTED_MOBILE ? "phone" : "PC"})`], ["phone", "Phone"], ["pc", "PC"]].map(([v, t]) => `<option value="${v}"${settings.device === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label class="field">Context length (model memory, needs a model restart)<select data-s="ctx">${[0, 2048, 4096, 8192, 16384, 32768].map(v => `<option value="${v}"${+settings.ctx === v ? " selected" : ""}>${v ? v.toLocaleString() + " tokens" + (v >= 16384 ? " (PC, uses much more memory)" : "") : "Auto (phone 8K · PC 16K)"}</option>`).join("")}</select></label>
+  </div>
+  <div class="sec"><h4>🧠 Memory</h4>
+    <label class="row">Memory on (shared by every model and chat)<input type="checkbox" data-s="memoryOn"${settings.memoryOn ? " checked" : ""}></label>
+    <label class="row">Auto-learn my name, location and tools from chats<input type="checkbox" data-s="autoLearn"${settings.autoLearn ? " checked" : ""}></label>
+    <p class="hint">Tip: say “remember I use C++20 and Visual Studio” or “forget Visual Studio”. Long chats keep older messages as a short summary, so models don't lose track.</p>
+    <div id="memList"></div>
+    <div class="acts"><input type="text" id="memNew" placeholder="Add something to remember…"><button class="btn pri" id="memAdd" style="flex:none">Add</button></div>
+  </div>
+  <div class="sec"><h4>💾 Saving</h4>
+    <div id="storeStat" class="hint">Checking storage…</div>
+    <label class="row">Auto-load my last model when I open the app<input type="checkbox" data-s="autoStart"${settings.autoStart ? " checked" : ""}></label>
+    <div class="acts"><button class="btn pri" id="saveNow">💾 Save settings</button>${NATIVE ? "" : '<button class="btn" id="keepBtn">🔒 Keep downloads safe</button>'}</div>
+    <div class="acts"><button class="btn" id="backupBtn">⤓ Back up settings</button><button class="btn" id="restoreBtn">⤒ Restore backup</button></div>
+    ${NATIVE ? "" : '<div class="acts"><button class="btn" id="bakeBtn">📦 Download app with my settings built in</button></div>'}
+  </div>
+  <div class="sec"><h4>🗂 Data</h4><div class="acts"><button class="btn" id="exportChats">Export chats</button><button class="btn" id="wipeChats">Delete all chats</button></div></div>
+  ${NATIVE ? `<div class="sec"><h4>❓ Tips</h4><p class="hint">• Gemma 4 runs <b>natively</b> on the GPU (LiteRT-LM), much faster than in a browser. Start with Gemma 4 E2B.<br>• Qwen models run through WebGPU in Android System WebView; keep it updated in the Play Store.<br>• Downloads continue in the background; pause them from the notification.<br>• Turn off Power saving while chatting, because it throttles the GPU.<br>• Low/Medium effort is fastest. High/Max turn on thinking, which takes longer.<br>• Saved code and exports go to <b>Downloads/Nebula</b>.<br>• Ollama: Termux on this phone works at <code>http://127.0.0.1:11434</code>; for a PC use its LAN IP.</p></div>` : `<div class="sec"><h4>❓ Tips for Galaxy S25 Ultra</h4><p class="hint">• Use Chrome. On-device models need WebGPU (check <code>chrome://gpu</code>).<br>• Start with Gemma 4 E2B or Qwen3 1.7B. E4B and 4B are smarter but slower.<br>• Turn off Power saving while chatting, because it throttles the GPU.<br>• Low/Medium effort is fastest. High/Max turn on thinking, which takes longer.<br>• ▶ Run on code blocks opens HTML/JS output in a sandboxed preview.</p></div>`}`;
+  updatePrev(); renderStoreStat(); renderMem(); renderNativePrefs();
+}
+async function renderNativePrefs(){
+  if (!NATIVE) return;
+  const [p, inf] = await Promise.all([NATIVE.call("prefs.get").catch(() => ({})), NATIVE.call("info").catch(() => ({}))]);
+  for (const k of ["lock", "secure", "gpu", "spec"]) { const el = document.querySelector(`[data-np="${k}"]`); if (el) el.checked = !!p[k]; }
+  const lk = document.querySelector('[data-np="lock"]'); if (lk && !p.canLock) { lk.disabled = true; lk.checked = false; }
+  const st = $("#privStat");
+  if (st) st.innerHTML = `${p.hfToken ? "✅ Hugging Face token saved on this phone." : "No Hugging Face token (not needed for the built-in models)."}${p.canLock ? "" : "<br>⚠️ Set up a fingerprint or screen lock in Android settings to use the app lock."}`;
+  const di = $("#devInfo");
+  if (di && inf.device) di.textContent = `${inf.device}${inf.soc ? " · " + inf.soc : ""} · Android ${inf.android} · RAM ${fmtB(inf.ramTotal)} (${fmtB(inf.ramFree)} free) · ${fmtB(inf.diskFree)} storage free · app ${inf.version}`;
+}
+function renderMem(){
+  const el = $("#memList"); if (!el) return;
+  const mem = settings.memory || [];
+  el.innerHTML = mem.length ? mem.map((m, i) => `<div class="hl"><span style="white-space:normal">${esc(m.t)}</span><button class="x" data-memdel="${i}" aria-label="Forget">✕</button></div>`).join("") + `<button class="btn" id="memClear" style="width:100%">Clear all memory</button>` : '<p class="hint">Nothing remembered yet.</p>';
+}
+async function renderStoreStat(){
+  const el = $("#storeStat"); if (!el) return;
+  if (NATIVE) {
+    const [list, inf] = await Promise.all([nativeList(), NATIVE.call("info").catch(() => ({}))]);
+    const saved = list.map(m => { const c = cardById(m.id); const n = c ? (c.file ? (m.name || c.name) : c.name) : m.id;
+      return m.done ? `${n} (${fmtB(m.size)})` : `${n} (${m.active ? "downloading" : "partial"} ${m.size ? Math.round(m.got / m.size * 100) : 0}%)`; });
+    if (E.webllm) for (const c of CATALOG.filter(c => c.engine === "webllm")) {
+      const id = c.custom ? settings.qwenCustom : c.mlc;
+      if (id && await E.webllm.hasModelInCache(id, E.appConfig).catch(() => false)) saved.push(c.custom ? id : c.name);
+    }
+    if (!$("#storeStat")) return;
+    $("#storeStat").innerHTML = `✅ Settings and chats save automatically, privately, on this phone.<br>✅ Models: ${saved.length ? "<b>" + saved.map(esc).join(", ") + "</b>" : "none downloaded yet"}.` +
+      (inf.diskFree ? `<br>${fmtB(inf.diskFree)} of phone storage free.` : "");
+    return;
+  }
+  if (!canSave()) {
+    el.innerHTML = `<span style="color:var(--err)">⚠️ Chrome blocks saving when the file is opened this way, so settings and models are lost when you close it.</span><br>Fix: open it from a web address. Put the file on GitHub Pages or Netlify Drop (free), or in Termux run <code>python -m http.server</code> in the file's folder and open <code>http://localhost:8000/nebula-ai.html</code>. Meanwhile, “Download app with my settings built in” keeps your settings.`;
+    return;
+  }
+  const est = await navigator.storage?.estimate?.().catch(() => null);
+  const persisted = await navigator.storage?.persisted?.().catch(() => false);
+  const saved = [];
+  for (const c of CATALOG.filter(c => c.engine === "litert")) {
+    const m = await modelMeta(c.id);
+    if (m?.done) saved.push(`${c.file ? (m.name || c.name) : c.name} (${fmtB(m.size)})`);
+    else if (m?.chunks) saved.push(`${c.name} (partial, tap to resume)`);
+  }
+  if (E.webllm) for (const c of CATALOG.filter(c => c.engine === "webllm")) {
+    const id = c.custom ? settings.qwenCustom : c.mlc;
+    if (id && await E.webllm.hasModelInCache(id, E.appConfig).catch(() => false)) saved.push(c.custom ? id : c.name);
+  }
+  if (!$("#storeStat")) return;
+  $("#storeStat").innerHTML = `✅ Settings and chats save automatically on this phone.<br>✅ Models download once, then load from storage${saved.length ? ": <b>" + saved.map(esc).join(", ") + "</b>" : " (none downloaded yet)"}.<br>` +
+    (persisted ? "🔒 Downloads are protected from Chrome's auto-cleanup." : "⚠️ If the phone gets very low on space, Chrome may clear downloads. Tap “Keep downloads safe”.") +
+    (est ? `<br>Using ${fmtB(est.usage)} of ${fmtB(est.quota)} available to this page.` : "");
+}
+function updatePrev(){ const p = $("#sysPrev"); if (p) p.textContent = buildSystem(settings.mode === "auto" ? "auto" : settings.mode, effortCfg()); }
+$("#settingsBody").addEventListener("input", e => {
+  const np = e.target.dataset.np;
+  if (np && NATIVE) {
+    NATIVE.call("prefs.set", {[np]: e.target.checked}).then(() => {
+      if ((np === "gpu" || np === "spec") && E.cur?.kind === "native") toast("Turn the model off and on to apply");
+      if (np === "lock") toast(e.target.checked ? "🔐 Locks next time you leave the app" : "App lock off");
+      renderNativePrefs();
+    }, err => toast(err.message, true));
+    return;
+  }
+  const k = e.target.dataset.s; if (!k) return;
+  settings[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (k === "ctx" || k === "device") { if (k === "ctx") settings.ctx = +settings.ctx; if (E.cur && E.cur.kind !== "ollama") toast("Turn the model off and on to apply"); }
+  if (k === "persona" || k === "custom" || k === "raw") { if (isConvKind(E.cur?.kind)) E.cur.conv = null; }
+  saveSettings(); updatePrev();
+});
+$("#settingsBody").addEventListener("click", async e => {
+  const md = e.target.closest("[data-memdel]");
+  if (md) { settings.memory.splice(+md.dataset.memdel, 1); saveSettings(); renderMem(); updatePrev(); return; }
+  if (e.target.id === "memAdd") { const t = addMemory($("#memNew").value); $("#memNew").value = ""; if (t) toast("🧠 Remembered"); renderMem(); updatePrev(); return; }
+  if (e.target.id === "memClear" && confirm("Forget everything in memory?")) { settings.memory = []; saveSettings(); renderMem(); updatePrev(); return; }
+  if (e.target.id === "hfSave" || e.target.id === "hfClear") {
+    const v = e.target.id === "hfSave" ? $("#hfTok").value.trim() : "";
+    if (e.target.id === "hfSave" && !/^hf_[A-Za-z0-9]{10,}$/.test(v)) { toast("That doesn't look like a Hugging Face token (hf_…)", true); return; }
+    await NATIVE.call("prefs.set", {hfToken: v}); $("#hfTok").value = ""; toast(v ? "🔒 Token saved privately" : "Token removed"); renderNativePrefs(); return;
+  }
+  if (e.target.id === "saveNow") { saveSettings(); saveChats(); toast(canSave() ? "✅ Settings saved on this phone" : "⚠ Saving is blocked here. Use “Download app with my settings built in”", !canSave()); }
+  if (e.target.id === "keepBtn") {
+    const ok = await navigator.storage?.persist?.().catch(() => false);
+    toast(ok ? "🔒 Downloads protected" : "Chrome said not yet. It usually agrees once you've used the app for a while or added it to your home screen.", !ok); renderStoreStat();
+  }
+  if (e.target.id === "backupBtn") download(`nebula-settings-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({app:"nebula", v:1, settings}, null, 2), "application/json");
+  if (e.target.id === "restoreBtn") $("#restoreIn").click();
+  if (e.target.id === "bakeBtn") {
+    const json = JSON.stringify({settings}).replace(/</g, "\\u003c");
+    const html = ORIGINAL_HTML.replace(/(<script id="nebula-baked" type="application\/json">)[\s\S]*?(<\/script>)/, (_, a, b) => a + json + b);
+    download("nebula-ai.html", html, "text/html");
+    toast("📦 Saved nebula-ai.html with your settings. Open that copy from now on.");
+  }
+  if (e.target.id === "exportChats") download(`nebula-chats-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(chats, null, 2));
+  if (e.target.id === "wipeChats" && confirm("Delete all chats?")) { chats = []; currentId = null; saveChats(); renderMsgs(); toast("Chats deleted"); }
+});
+
+/* ----- history sheet ----- */
+function renderHist(){
+  $("#histBody").innerHTML = `<button class="btn pri" id="newChat" style="width:100%;margin-bottom:12px">＋ New chat</button>` +
+    (chats.length ? chats.map(c => `<div class="hl${c.id === currentId ? " on" : ""}" data-id="${c.id}"><span>${esc(c.title)}</span><button class="x" data-delchat="${c.id}" aria-label="Delete">✕</button></div>`).join("") : '<p class="hint">No chats yet.</p>');
+}
+$("#histBody").addEventListener("click", e => {
+  if (e.target.id === "newChat") { if (gen) gen.ac.abort(); currentId = null; saveChats(); renderMsgs(); closeSheets(); $("#input").focus(); return; }
+  const d = e.target.closest("[data-delchat]");
+  if (d) { chats = chats.filter(c => c.id !== d.dataset.delchat); if (currentId === d.dataset.delchat) currentId = null; saveChats(); renderHist(); renderMsgs(); return; }
+  const r = e.target.closest("[data-id]");
+  if (r && !gen) { currentId = r.dataset.id; if (isConvKind(E.cur?.kind)) E.cur.conv = null; saveChats(); renderMsgs(); closeSheets(); }
+});
+
+$("#restoreIn").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); if (!j.settings || typeof j.settings !== "object") throw new Error("not a Nebula settings backup");
+    Object.assign(settings, j.settings); settings.customEffort = {think:true, maxTokens:2048, temperature:0.7, topP:0.95, lookup:2, style:"", ...(settings.customEffort || {})};
+    saveSettings(); renderSettings(); renderModes(); updateHeader(); toast("✅ Settings restored");
+  } catch (err) { toast("Restore failed: " + err.message, true); }
+};
+
+/* ================= boot ================= */
+addEventListener("online", () => toast("🌐 Back online"));
+addEventListener("offline", () => toast("📴 Offline: on-device models keep working"));
+updateHeader(); renderModes(); renderMsgs();
+(async () => {
+  if (NATIVE) {
+    try { const inf = await NATIVE.call("info"); gpuInfo = `Gemma: native LiteRT-LM${inf.soc ? " on " + inf.soc : ""}`; } catch { gpuInfo = "Gemma: native LiteRT-LM"; }
+    gpuInfo += navigator.gpu ? " · Qwen: WebGPU ✓" : " · Qwen: WebGPU ✗ (update Android System WebView)";
+    if (settings.autoStart && settings.lastModel) {
+      const c = cardById(settings.lastModel);
+      if (c?.engine === "litert") { if ((await nativeList()).some(m => m.id === c.id && m.done)) loadModel(c); return; }
+    } else return;
+  } else if (navigator.gpu) {
+    try { const ad = await navigator.gpu.requestAdapter(); const inf = ad?.info || {}; gpuInfo = ad ? `WebGPU ✓ ${[inf.vendor, inf.architecture].filter(Boolean).join(" ")}`.trim() : "WebGPU present but no adapter"; }
+    catch { gpuInfo = "WebGPU error"; }
+  } else gpuInfo = "WebGPU ✗ (on-device models unavailable; Ollama still works)";
+  if (!settings.autoStart || !settings.lastModel) return;
+  const c = cardById(settings.lastModel); if (!c) return;
+  if (c.engine === "litert" && (await modelMeta(c.id))?.done) loadModel(c);
+  else if (c.engine === "ollama") loadModel(c, null, true);
+  else if (c.engine === "webllm" && navigator.gpu) {
+    try { const w = await loadWebLLM(); if (await w.hasModelInCache(c.custom ? settings.qwenCustom : c.mlc, E.appConfig)) loadModel(c); } catch {}
+  }
+})();
+</script>
+</body>
+</html>
