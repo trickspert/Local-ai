@@ -1384,7 +1384,7 @@ function planContext(eff, fixedText){
 }
 function buildHistory(msgs, budget){
   const clean = msgs.filter(m => !(m.role === "assistant" && (!m.content || m.error)));
-  const text = m => (m.files?.length ? `[attached: ${m.files.map(f => f.name).join(", ")}]\n` : "") + (m.content || "");
+  const text = m => (m.files?.length ? `[attached: ${m.files.map(f => f.name).join(", ")}]\n` : "") + (m.role === "assistant" ? stripCites(m.content) : (m.content || ""));   // no stale citation numbers for the model to copy
   const verbatim = Math.floor(budget * 0.8), out = []; let used = 0, k = clean.length - 1;
   for (; k >= 0; k--) {
     let t = text(clean[k]);
@@ -1533,17 +1533,20 @@ function msgEl(m, last){
   } else fillA(d, m, last);
   return d;
 }
+/* remove [n] citation markers outside code: old answers' numbers mean nothing in a new turn */
+const CITE_RX = () => /(?<![\w`])\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\](?!\()/g;   // [1], [2][3], [2, 4]; not arr[1], not [text](link)
+const stripCites = t => String(t || "").split(/(```[\s\S]*?```|`[^`\n]+`)/).map((p, i) => i % 2 ? p : p.replace(/ ?(?<![\w`])\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\](?!\()/g, "")).join("");
 const srcByNum = (srcs, n) => srcs.find(s => s.n === n) || (srcs.every(s => s.n == null) ? srcs[n - 1] : null);   // older chats have no numbers
 /* sources the answer actually cites; tool sources (weather, rates, a link you pasted) carry no number and always stay */
 function keepCited(content, srcs){
   if (!srcs?.length) return srcs || [];
   const cited = new Set();
-  for (const m of String(content || "").replace(/```[\s\S]*?```/g, "").matchAll(/\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\]/g)) for (const x of m[1].split(/\s*[,–-]\s*/)) cited.add(+x);
+  for (const m of String(content || "").replace(/```[\s\S]*?```|`[^`\n]+`/g, "").matchAll(CITE_RX())) for (const x of m[1].split(/\s*[,–-]\s*/)) cited.add(+x);
   return srcs.filter(s => s.n == null || cited.has(s.n));
 }
 function cite(html, srcs){
   if (!srcs?.length) return html;
-  return html.split(/(<pre[\s\S]*?<\/pre>)/).map((part, i) => i % 2 ? part : part.replace(/\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\](?!\()/g, (all, list) => {
+  return html.split(/(<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>)/).map((part, i) => i % 2 ? part : part.replace(CITE_RX(), (all, list) => {
     const ns = list.split(/\s*[,–-]\s*/).map(Number), links = ns.map(n => { const s = srcByNum(srcs, n); return s ? `<a class="cite" href="${esc(s.url)}" title="${esc(s.title)}">${n}</a>` : null; });
     return links.every(Boolean) ? links.join("") : all;
   })).join("");
@@ -1745,6 +1748,7 @@ async function generate(c){
   }
   if (gen.ac.signal.aborted) { a.stopped = true; if (isConvKind(E.cur?.kind)) E.cur.conv = null; }
   clearTimeout(renderTimer); renderTimer = null;
+  if (!a.sources?.length && a.content) a.content = stripCites(a.content);   // answered without sources: any [n] is made up
   a.sources = keepCited(a.content, a.sources);   // no leftover chips when the answer came from memory or ignored the lookup
   delete a.raw; delete a.chThink;
   gen = null; setSending(false); saveChats(); renderMsgs();
