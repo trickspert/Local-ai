@@ -4,7 +4,7 @@ Your on-device AI chat, packaged as a native Android app. The UI is the Nebula w
 
 | Part | HTML version | APK |
 |---|---|---|
-| Gemma 4 (E2B / E4B / 12B / 26B / 31B) | LiteRT-LM WebGPU (wasm) | **LiteRT-LM native** (`litertlm-android` 0.20.0): GPU via OpenCL, speculative decoding, CPU fallback |
+| Gemma 4 (E2B / E4B / 12B / 26B / 31B) | LiteRT-LM WebGPU (wasm) | **LiteRT-LM native** (`litertlm-android` 0.20.0): GPU via OpenCL, CPU fallback, optional speculative decoding (off by default) |
 | Gemma model files | `-gpu.litertlm` web builds, stored as 32 MB IndexedDB chunks, re-joined into one Blob on every load | Android `.litertlm` builds, one file in app-private storage, memory-mapped by the runtime |
 | Model downloads | `fetch` in a tab, stops when the tab sleeps | Foreground service: 4 parallel ranged connections, 16 MB resumable pieces, wake + Wi-Fi lock, progress notification with Pause |
 | Qwen (WebLLM) | CDN import | `web-llm` 0.2.85 bundled in the APK (no CDN); still WebGPU in Android System WebView |
@@ -107,6 +107,10 @@ Test a new `.litertlm` before adding it to the catalog (build with JDK 21, run w
 cd tools/model-test && gradle installDist
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 build/install/model-test/bin/model-test model.litertlm "prompt" "THINK:prompt with thinking on"
 ```
+
+## Speculative decoding is off by default
+
+On a Galaxy S25 Ultra, `GPU+spec` (MTP drafter, `ADAPTIVE` mode) produced garbled multi-digit numbers ("202026" for 2026, "0198" for 2018). None of the app's regexes rewrite numbers; the only digit-touching ones are calculator input, search-query cleanup and `[1]`-style citations. On the desktop runtime, `CPU+spec` streamed the same years correctly in multi-token chunks (`2|0|18, 2|024`), so the corruption is in the phone's GPU speculative path. Plain `GPU` is now the default and is exact; the toggle in Settings → Engine says what it risks. The preference moved to a new key (`spec2`), so phones that had the old default switch over.
 
 ## Not yet verified on a device
 

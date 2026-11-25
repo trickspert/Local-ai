@@ -974,7 +974,7 @@ async function skillWiki(q, n, chars){
   const e = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=${n}&pageids=${hits.map(h => h.pageid).join("|")}&format=json&origin=*`);
   const pages = hits.map(h => e.query?.pages?.[h.pageid]).filter(p => p?.extract);
   if (!pages.length) return null;
-  return {label:`📚 Wikipedia · ${pages[0].title}`, text: pages.map(p => `Wikipedia — ${p.title} (${p.fullurl}):\n${p.extract.slice(0, chars)}`).join("\n\n"), srcs: pages.map(p => ({title:p.title, url:p.fullurl}))};
+  return {label:`📚 Wikipedia · ${pages[0].title}`, text: pages.map((p, i) => `[${i + 1}] Wikipedia — ${p.title} (${p.fullurl}):\n${p.extract.slice(0, chars)}`).join("\n\n"), srcs: pages.map((p, i) => ({title:p.title, url:p.fullurl, n: i + 1}))};
 }
 /* ---- real date & time: read from the phone before every message ---- */
 let NOW = null;
@@ -1006,9 +1006,13 @@ const RECENCY = /\b(best|top|greatest|latest|newest|new|current(ly)?|recommend(e
 const wantsRecent = q => RECENCY.test(q) && !/^\s*(write|code|fix|debug|translate)\b/i.test(q);
 const FACTUAL = /^(who|what|when|where|which|how (old|tall|big|many|much|far|long|does|did|is))\b|\b(latest|current(ly)?|today|news|recent|price of|population|capital of|born|died|released?|president|ceo|founded|history of|best|top \d+|newest|recommend(ed|ations?)?|upcoming|worth buying|should i buy)\b|\b20\d\d\b/i;
 const NOT_LOOKUP = /\b(write|poem|story|code|script|function|program|app|essay|email|letter|joke|translate|rewrite|fix|debug|my |me a|i feel|i'm|i am)\b/i;
+/* questions about this conversation itself: answered from chat memory, never from the web */
+const ABOUT_CHAT = /\b(what (was|were|did|have|had) (i|we)( just| been| earlier| before)? (say|said|ask|asked|talk(ing|ed)? about|discuss(ing|ed)?|mention(ed)?|tell you|told you|type|typed|write|wrote|send|sent)|what (did|have) you (just )?(say|said|tell|told|answer|answered|reply|replied|suggest|suggested)|what (was|were) (we|i) (just )?(on|doing|working on)|(summari[sz]e|recap|sum up|go over)( (our|this|the|my|everything in( this| our)?))? (chat|conversation|discussion|thread|messages?)|(our|this) (chat|conversation|discussion)( so far)?|earlier in (this|our|the) (chat|conversation)|(my|the|your) (previous|last|earlier|first|second|other) (message|question|prompt|answer|reply)|(go|scroll) back to|remind me what (i|we|you)|did i (already )?(ask|mention|say|tell you)|have i (already )?(asked|mentioned|said|told you))/i;
+const aboutChat = q => ABOUT_CHAT.test(q);
 async function runLookups(q, eff, mode, web, prev, onNote){
   const force = web !== "auto", deep = web === "research" || (web === "auto" && eff.lookup >= 3);
   const out = {parts: [], sources: []};
+  if (aboutChat(q)) { onNote("💬 From this chat"); return out; }   // no math/units/web: the answer is in the conversation
   const add = r => { if (!r) return; out.parts.push(r.text); onNote(r.label); if (r.src) out.sources.push(r.src); if (r.srcs) out.sources.push(...r.srcs); };
   if (eff.lookup >= 1 || force) {
     const m = tryMath(q); if (m) add({label:"🧮 Calculated", text:"Calculator (exact): " + m});
@@ -1278,7 +1282,7 @@ async function webResearch(question, prev, deep, budget, onNote){
   pages.forEach((p, pi) => {
     const mine = picked.filter(d => d.pi === pi).sort((a, b) => a.ci - b.ci);
     if (!mine.length) return;
-    srcs.push({title: p.title, url: p.url});
+    srcs.push({title: p.title, url: p.url, n: srcs.length + 1});
     parts.push(`[${srcs.length}] ${p.title} (${p.host})\n${mine.map(d => d.t).join("\n…\n")}`);
   });
   let room = snippetRoom; const snips = [];
@@ -1286,7 +1290,7 @@ async function webResearch(question, prev, deep, budget, onNote){
     if (pages.some(p => p.url === r.url) || !r.snippet) continue;
     const line = `[${srcs.length + 1}] ${r.title} (${r.host}): ${r.snippet}`;
     if (line.length > room) break; room -= line.length;
-    srcs.push({title: r.title, url: r.url}); snips.push(line);
+    srcs.push({title: r.title, url: r.url, n: srcs.length + 1}); snips.push(line);
   }
   const text = `Web research (searched: ${queries.map(q => `"${q}"`).join(", ")}; today is ${now.text}).` +
     (fresh ? ` The user wants what is best/latest as of ${now.month}: prefer the newest sources, say when something was released or reviewed, and point out sources that look out of date.` : "") + "\n\n" + parts.join("\n\n") + (snips.length ? "\n\nOther search results:\n" + snips.join("\n") : "");
@@ -1352,7 +1356,7 @@ const CONVO_NOTE = "You can see the earlier messages of this conversation. Use t
 function buildSystem(mode, eff, digest, hasHistory){
   const mem = memoryBlock();
   const earlier = digest ? "Earlier in this conversation (condensed, oldest first):\n" + digest : "";
-  if (settings.raw) return [settings.custom.trim(), mem, earlier, settings.memoryOn && (hasHistory || digest) ? CONVO_NOTE : ""].filter(Boolean).join("\n\n");   // Raw mode: only the user's own instructions (+ their own memory)
+  if (settings.raw) return settings.custom.trim();   // Raw mode: the bare model. Only your own instructions, if any; no persona, memory, date, rules or summaries
   const parts = [];
   const p = PERSONAS[settings.persona]?.text; if (p) parts.push(p);
   if (settings.custom.trim()) parts.push(settings.custom.trim());
@@ -1529,10 +1533,18 @@ function msgEl(m, last){
   } else fillA(d, m, last);
   return d;
 }
+const srcByNum = (srcs, n) => srcs.find(s => s.n === n) || (srcs.every(s => s.n == null) ? srcs[n - 1] : null);   // older chats have no numbers
+/* sources the answer actually cites; tool sources (weather, rates, a link you pasted) carry no number and always stay */
+function keepCited(content, srcs){
+  if (!srcs?.length) return srcs || [];
+  const cited = new Set();
+  for (const m of String(content || "").replace(/```[\s\S]*?```/g, "").matchAll(/\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\]/g)) for (const x of m[1].split(/\s*[,–-]\s*/)) cited.add(+x);
+  return srcs.filter(s => s.n == null || cited.has(s.n));
+}
 function cite(html, srcs){
   if (!srcs?.length) return html;
   return html.split(/(<pre[\s\S]*?<\/pre>)/).map((part, i) => i % 2 ? part : part.replace(/\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\](?!\()/g, (all, list) => {
-    const ns = list.split(/\s*[,–-]\s*/).map(Number), links = ns.map(n => srcs[n - 1] ? `<a class="cite" href="${esc(srcs[n - 1].url)}" title="${esc(srcs[n - 1].title)}">${n}</a>` : null);
+    const ns = list.split(/\s*[,–-]\s*/).map(Number), links = ns.map(n => { const s = srcByNum(srcs, n); return s ? `<a class="cite" href="${esc(s.url)}" title="${esc(s.title)}">${n}</a>` : null; });
     return links.every(Boolean) ? links.join("") : all;
   })).join("");
 }
@@ -1545,7 +1557,7 @@ function fillA(d, m, last){
   if (m.error) h += `<div class="err">⚠ ${esc(m.error)}</div>`;
   if (!live) {
     h += `<div class="foot"><button data-act="copyAll">Copy</button>${last ? '<button data-act="regen">↻ Retry</button>' : ""}<span>${[m.stopped ? "stopped" : "", m.stats || ""].filter(Boolean).map(esc).join(" · ")}</span>`;
-    h += (m.sources || []).map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.url)}">${m.sources.length > 1 ? `<b>${i + 1}</b> ` : ""}${esc(s.title)}</a>`).join("") + "</div>";
+    h += (m.sources || []).map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.url)}">${s.n != null ? `<b>${s.n}</b> ` : ""}${esc(s.title)}</a>`).join("") + "</div>";
   }
   d.innerHTML = h;
 }
@@ -1668,7 +1680,7 @@ async function generate(c){
   const um = [...c.messages].reverse().find(m => m.role === "user"); if (!um) return;
   const eff = effortCfg(), mode = resolveMode(um.content + " " + (um.files || []).map(f => f.name).join(" "));
   const a = {role:"assistant", content:"", thinking:"", raw:"", chThink:"", model: modelLabel(), mode, notes:[], sources:[]};
-  if (!um.learned) { um.learned = true; for (const t of learnFrom(um.content)) a.notes.push(t.startsWith("forgot") ? "🧠 Memory: " + t : "🧠 Remembered: " + t); }
+  if (!um.learned && !settings.raw) { um.learned = true; for (const t of learnFrom(um.content)) a.notes.push(t.startsWith("forgot") ? "🧠 Memory: " + t : "🧠 Remembered: " + t); }
   c.messages.push(a);
   const web = settings.webMode || "auto";
   gen = {ac: new AbortController()}; setSending(true); renderMsgs(); saveChats();
@@ -1683,7 +1695,8 @@ async function generate(c){
   };
   try {
     await refreshNow();
-    const look = await runLookups(um.content, eff, mode, web, c.messages.slice(0, c.messages.indexOf(um)), label => { a.notes.push(label); scheduleRender(a); });
+    const look = settings.raw ? {parts: [], sources: []}   // raw: no tools, no web, nothing added to your message
+      : await runLookups(um.content, eff, mode, web, c.messages.slice(0, c.messages.indexOf(um)), label => { a.notes.push(label); scheduleRender(a); });
     a.sources = look.sources;
     let user = um.content || "(see attached)";
     if (um.files?.length) user = um.files.map(f => `Attached file "${f.name}":\n\`\`\`\n${f.text}\n\`\`\``).join("\n\n") + "\n\n" + user;
@@ -1732,6 +1745,7 @@ async function generate(c){
   }
   if (gen.ac.signal.aborted) { a.stopped = true; if (isConvKind(E.cur?.kind)) E.cur.conv = null; }
   clearTimeout(renderTimer); renderTimer = null;
+  a.sources = keepCited(a.content, a.sources);   // no leftover chips when the answer came from memory or ignored the lookup
   delete a.raw; delete a.chThink;
   gen = null; setSending(false); saveChats(); renderMsgs();
   try { if (NATIVE) NATIVE.call("screen.keepOn", {on: false}).catch(() => {}); await wakeLock?.release(); } catch {} wakeLock = null;
@@ -1900,7 +1914,7 @@ function renderSettings(){
     <p class="hint">Nebula has no content filter of its own: what you see is exactly what the model writes, steered by your instructions below. Uses Wikipedia (facts), Open-Meteo (weather), Frankfurter (exchange rates) and r.jina.ai (pages you link). Only the lookup query leaves the phone, and only when it helps. Turn it off to keep everything on the device. Math and unit conversions always run offline.</p></div>
   <div class="sec"><h4>🗣 Personality</h4>
     <label class="field"><select data-s="persona">${Object.entries(PERSONAS).map(([k, p]) => `<option value="${k}"${settings.persona === k ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
-    <label class="row">🧾 Raw mode: send only my instructions (no built-in persona, style or formatting rules)<input type="checkbox" data-s="raw"${settings.raw ? " checked" : ""}></label>
+    <label class="row">🧾 Raw mode: the bare AI. Only the chat itself plus my custom instructions (if any); no persona, memory, date, web lookups, tools or formatting rules<input type="checkbox" data-s="raw"${settings.raw ? " checked" : ""}></label>
     <label class="field">📝 Custom instructions (added to every chat)<textarea class="ta" data-s="custom" placeholder="e.g. Call me bro. I'm a C++ dev on Windows; prefer modern C++20. Keep answers tight.">${esc(settings.custom)}</textarea></label>
     <details><summary class="hint" style="cursor:pointer">👁 Show exactly what the AI is told</summary><div class="prev" id="sysPrev"></div></details></div>
   ${NATIVE ? `<div class="sec"><h4>🔒 Privacy &amp; security</h4>
@@ -1912,7 +1926,7 @@ function renderSettings(){
     <p class="hint">Keys and tokens are stored in Android's private app storage. They never go into chats, exports, settings backups or cloud backup (backup is disabled for this app), and the token is only sent to huggingface.co, never to the CDNs it redirects to. Chats, memory and models stay on this phone.</p></div>` : ""}
   <div class="sec"><h4>⚙️ Engine</h4>
     ${NATIVE ? `<label class="row">⚡ Gemma on the GPU (off = CPU only, slower but uses less memory)<input type="checkbox" data-np="gpu"></label>
-    <label class="row">🚀 Speculative decoding (faster Gemma replies; auto-off if the model doesn't support it)<input type="checkbox" data-np="spec"></label>
+    <label class="row">🚀 Speculative decoding: up to 2× faster Gemma, but on some phone GPUs it garbles numbers (e.g. "202026" for 2026). Off = exact output.<input type="checkbox" data-np="spec"></label>
     <p class="hint" id="devInfo"></p>` : ""}
     <label class="field">🕒 Time zone (the date and time the AI uses)<select data-s="tz">${TZ_CHOICES.map(([v, t]) => `<option value="${v}"${(settings.tz || "auto") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <p class="hint" id="tzNow"></p>

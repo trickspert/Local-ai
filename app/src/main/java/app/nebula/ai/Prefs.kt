@@ -25,8 +25,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("gpu", true)
         set(v) = sp.edit().putBoolean("gpu", v).apply()
     var speculative: Boolean
-        get() = sp.getBoolean("spec", true)
-        set(v) = sp.edit().putBoolean("spec", v).apply()
+        // off by default: on some phone GPUs the speculative (MTP) path garbles multi-digit numbers (e.g. "202026").
+        // New key so phones that had the old default (on) switch to exact output.
+        get() = sp.getBoolean("spec2", false)
+        set(v) = sp.edit().putBoolean("spec2", v).apply()
 }
 
 /** Saves a file to the public Downloads/Nebula folder (MediaStore, no storage permission needed). */

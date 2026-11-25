@@ -16,8 +16,9 @@ fun main(args: Array<String>) {
     val llm = NativeLlm(File(System.getProperty("java.io.tmpdir"), "nebula-test")) { m, t -> System.err.println("warn: $m: ${t?.message}") }
     val t0 = System.nanoTime()
     val loaded = CountDownLatch(1); var backend = "?"; var loadErr: Throwable? = null
-    llm.load(model.nameWithoutExtension, model, 4096, preferGpu = false, speculative = true,
-        progress = { println("  … $it") }, result = { r -> r.onSuccess { backend = it }.onFailure { loadErr = it }; loaded.countDown() })
+    val spec = System.getenv("NEBULA_SPEC") == "1"
+    llm.load(model.nameWithoutExtension, model, 4096, preferGpu = false, speculative = spec,
+        progress = { println("  … $it") }, result = { r -> r.onSuccess { backend = it }.onFailure { loadErr = it }; loaded.countDown() }, cpuSpeculative = spec)
     loaded.await()
     loadErr?.let { println("RESULT load=FAIL ${it.message}"); System.exit(2) }
     println("RESULT load=OK backend=$backend seconds=${"%.1f".format((System.nanoTime() - t0) / 1e9)}")
@@ -36,6 +37,7 @@ fun main(args: Array<String>) {
         // if chunks were cumulative, each would start with everything before it
         val cumulative = chunks.size > 2 && chunks.zipWithNext().count { (a, b) -> b.startsWith(a) && a.length > 3 } > chunks.size / 2
         println("RESULT prompt=$i think=$think thought=\"${thought.toString().take(160).replace("\n"," ")}\" chunks=${chunks.size} cumulative=$cumulative thoughtChars=${thought.length} stats=$stats err=$err")
+        if (System.getenv("NEBULA_CHUNKS") == "1") println("CHUNKS: " + chunks.joinToString("|"))
         println("PROMPT: $p\nANSWER: ${text.trim().replace("\n", "\n        ")}\n")
     }
     val un = CountDownLatch(1); llm.unload { un.countDown() }; un.await()

@@ -47,7 +47,7 @@ class NativeLlm(
 
     /** Loads [file]; tries GPU (+speculative decoding) → GPU → CPU. Returns the backend that worked. */
     fun load(id: String, file: File, maxTokens: Int, preferGpu: Boolean, speculative: Boolean,
-             progress: (String) -> Unit, result: (Result<String>) -> Unit) {
+             progress: (String) -> Unit, result: (Result<String>) -> Unit, cpuSpeculative: Boolean = false) {
         exec.execute {
             result(runCatching {
                 closeAll()
@@ -56,6 +56,7 @@ class NativeLlm(
                 val tries = buildList {
                     if (preferGpu && speculative) add("GPU" to true)
                     if (preferGpu) add("GPU" to false)
+                    if (cpuSpeculative && speculative) add("CPU" to true)   // desktop test only
                     add("CPU" to false)
                 }
                 var last: Throwable? = null
