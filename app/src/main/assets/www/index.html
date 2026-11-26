@@ -288,7 +288,7 @@ const WEBLLM_URL = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.85/+esm";
 const CATALOG = [
   {id:"gemma4-e2b", engine:"litert", vision:true, icon:"💎", name:"Gemma 4 E2B", badge:"Best for S25 Ultra", desc:"Google's newest on-device model. Smart all-rounder for chat, code and writing.", size:"~2–3 GB", ram:"8 GB+", speed:4, smarts:4,
    url:"https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm"},
-  {id:"gemma4-e4b", engine:"litert", vision:true, icon:"🔷", name:"Gemma 4 E4B", desc:"Bigger Gemma 4. Smarter but slower, and heavy on RAM. Close other apps first.", size:"~4–5 GB", ram:"12 GB", speed:2, smarts:5,
+  {id:"gemma4-e4b", engine:"litert", ctxPhone:4096, vision:true, icon:"🔷", name:"Gemma 4 E4B", desc:"Bigger Gemma 4. Smarter but slower, and heavy on RAM. Close other apps first.", size:"~4–5 GB", ram:"12 GB", speed:2, smarts:5,
    url:"https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-gpu.litertlm"},
   {id:"qwen3-0.6b", engine:"webllm", mlc:"Qwen3-0.6B-q4f16_1-MLC", icon:"🪶", name:"Qwen3 0.6B", desc:"Tiny and lightest on GPU memory. Use it if bigger Qwen models crash.", size:"~1.4 GB", ram:"4 GB+", speed:5, smarts:2},
   {id:"qwen3-1.7b", engine:"webllm", mlc:"Qwen3-1.7B-q4f16_1-MLC", icon:"⚡", name:"Qwen3 1.7B", desc:"Very fast. Good for quick answers and light coding, with thinking mode.", size:"~1.5 GB", ram:"6 GB+", speed:5, smarts:3},
@@ -302,7 +302,7 @@ const CATALOG = [
    desc:"Stock Gemma 4 E2B with its refusal behavior edited out (csabag76). Same speed as normal Gemma 4 E2B, fully offline. Answers what stock Gemma refuses; still declines some extreme requests.",
    size:"2.6 GB", ram:"8 GB+", speed:4, smarts:4,
    url:"https://huggingface.co/csabag76/gemma-4-E2B-it-abliterated-litert-lm/resolve/6e6d6e68ab2ff9873e01d69d6c3421658fb4c840/gemma-4-E2B-it-abliterated.litertlm"},
-  {id:"gemma4-e4b-abl", engine:"litert", vision:true, uncensored:true, nativeOnly:true, icon:"🔥", name:"Gemma 4 E4B · abliterated", badge:"⚡ Powerful · phone GPU",
+  {id:"gemma4-e4b-abl", engine:"litert", ctxPhone:4096, vision:true, uncensored:true, nativeOnly:true, icon:"🔥", name:"Gemma 4 E4B · abliterated", badge:"⚡ Powerful · phone GPU",
    desc:"Bigger, smarter Gemma 4 with refusals removed (olekk). Best uncensored model that runs well on a phone: stronger at code and writing, and the best at understanding photos and reading text in them. About half the speed of E2B. Close other apps first.",
    size:"3.7 GB", ram:"12 GB", speed:3, smarts:5,
    url:"https://huggingface.co/olekk/gemma-4-E4B-it-abliterated-litert-lm/resolve/a4eecccd3b0ba1777660180cda60a396eedcb8aa/gemma-4-E4B-it-abliterated.litertlm"},
@@ -312,11 +312,11 @@ const CATALOG = [
    tags:[["1.5b","1.1 GB · fastest on phone"],["3b","1.9 GB · phone sweet spot"],["7b","4.7 GB · smartest on phone, slower"],["14b","9 GB · PC"],["32b","20 GB · PC with a big GPU"]],
    icon:"🔓", name:"Qwen2.5 Coder · abliterated", badge:"Coding", desc:"huihui-ai's Qwen2.5-Coder with refusals removed (abliteration). Runs through Ollama: on your PC, or on this phone with Termux.", speed:3, smarts:4},
   /* ---- PC: in the app (WebGPU on your graphics card) ---- */
-  {id:"gemma4-12b", engine:"litert", pc:true, icon:"💠", name:"Gemma 4 12B", badge:"Best for PC", desc:"Much smarter Gemma 4 for PCs. Great at code, writing and reasoning.", size:"~7–8 GB (est.)", ram:"16 GB · 8 GB+ VRAM", speed:3, smarts:5,
+  {id:"gemma4-12b", engine:"litert", ctxPhone:4096, pc:true, icon:"💠", name:"Gemma 4 12B", badge:"Best for PC", desc:"Much smarter Gemma 4 for PCs. Great at code, writing and reasoning.", size:"~7–8 GB (est.)", ram:"16 GB · 8 GB+ VRAM", speed:3, smarts:5,
    url:"https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it-gpu.litertlm"},
-  {id:"gemma4-26b", engine:"litert", pc:true, icon:"🧊", name:"Gemma 4 26B A4B", desc:"Mixture-of-experts Gemma 4: big-model quality, runs only 4B at a time. Needs a strong GPU.", size:"~15 GB (est.)", ram:"32 GB · 16 GB+ VRAM", speed:3, smarts:5,
+  {id:"gemma4-26b", engine:"litert", ctxPhone:4096, pc:true, icon:"🧊", name:"Gemma 4 26B A4B", desc:"Mixture-of-experts Gemma 4: big-model quality, runs only 4B at a time. Needs a strong GPU.", size:"~15 GB (est.)", ram:"32 GB · 16 GB+ VRAM", speed:3, smarts:5,
    url:"https://huggingface.co/litert-community/gemma-4-26B-A4B-it-litert-lm/resolve/main/gemma-4-26B-A4B-it-gpu.litertlm"},
-  {id:"gemma4-31b", engine:"litert", pc:true, icon:"🏔️", name:"Gemma 4 31B", desc:"The biggest Gemma 4. Top quality, needs a high-end graphics card.", size:"~18 GB (est.)", ram:"32 GB · 24 GB VRAM", speed:1, smarts:5,
+  {id:"gemma4-31b", engine:"litert", ctxPhone:4096, pc:true, icon:"🏔️", name:"Gemma 4 31B", desc:"The biggest Gemma 4. Top quality, needs a high-end graphics card.", size:"~18 GB (est.)", ram:"32 GB · 24 GB VRAM", speed:1, smarts:5,
    url:"https://huggingface.co/litert-community/gemma-4-31B-it-litert-lm/resolve/main/gemma-4-31B-it-gpu.litertlm"},
   {id:"qwen3-8b", engine:"webllm", pc:true, mlc:"Qwen3-8B-q4f16_1-MLC", icon:"🐉", name:"Qwen3 8B", desc:"Strong all-rounder with thinking mode for PC GPUs.", size:"~5 GB", ram:"16 GB · 6 GB+ VRAM", speed:3, smarts:4},
   {id:"qwen-coder-7b", engine:"webllm", pc:true, mlc:"Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC", icon:"⌨️", name:"Qwen2.5 Coder 7B", desc:"Serious coding model for PC GPUs.", size:"~5 GB", ram:"16 GB · 6 GB+ VRAM", speed:3, smarts:4},
@@ -353,7 +353,7 @@ if (!NATIVE) for (let i = CATALOG.length - 1; i >= 0; i--) if (CATALOG[i].native
 const cardById = id => CATALOG.find(c => c.id === id);
 const DETECTED_MOBILE = !!NATIVE || (navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));   // the APK is always a phone
 const isPC = () => settings.device === "pc" || (settings.device !== "phone" && !DETECTED_MOBILE);
-const ctxVal = () => +settings.ctx || (isPC() ? 16384 : 8192);
+const ctxVal = c => +settings.ctx || (isPC() ? 16384 : (c?.ctxPhone || 8192));
 const tagOf = c => settings.tagSel?.[c.id] || (c.id === "coder-abl" && settings.coderSize) || c.defTag;
 const groupOf = c => c.engine === "ollama" && !c.repo ? "server" : c.pc ? (c.uncensored ? "pcabl" : "pc") : c.uncensored ? "abl" : c.engine === "litert" ? "gemma" : "qwen";
 // Ollama cards on a phone need Termux; say so on the card instead of in a footnote
@@ -649,8 +649,9 @@ async function loadModel(card, file, boot){
       showLoad(1, `Starting ${card.name} natively… first start can take a minute`, false);
       const off = NATIVE.on("llmload", t => showLoad(1, t, false));
       // text-only start (the path that works on every phone); vision loads on demand with the first photo
-      let r; try { r = await NATIVE.call("llm.load", {id: card.id, ctx: ctxVal(), vision: false}); } finally { off(); }
-      E.cur = {card, kind:"native", backend: r.backend, vision: !!r.vision, canVision: !!(card.vision || card.file), maxVisionTokens: r.maxVisionTokens || 0, conv:null};
+      let r; try { r = await NATIVE.call("llm.load", {id: card.id, ctx: ctxVal(card), vision: false}); } finally { off(); }
+      E.cur = {card, kind:"native", backend: r.backend, ctx: ctxVal(card), vision: !!r.vision, canVision: !!(card.vision || card.file), maxVisionTokens: r.maxVisionTokens || 0, conv:null};
+      if (r.memSafe) toast(`🛟 Android ran out of memory with ${card.name} on the GPU, so it now runs on the CPU: memory-safe and only a bit slower. Change it in Settings → Engine.`);
       if (String(r.backend).includes("+spec")) NATIVE.call("prefs.get").then(p => { if (!p.spec) toast("⚠ Plain GPU crashed on this phone before, so Gemma runs on GPU + speculative decoding (fast, but long numbers can come out garbled).", true); }, () => {});
     } else if (card.engine !== "ollama" && !(await hasWebGPU()))
       throw new Error(NATIVE ? "WebGPU isn't available in this phone's Android System WebView, so Qwen (WebLLM) models can't run. Update \"Android System WebView\" from the Play Store, or use a Gemma model (native) or Ollama."
@@ -671,7 +672,7 @@ async function loadModel(card, file, boot){
       } else src = await gemmaSource(card, (p, t) => showLoad(p, t), E.dl.signal);
       showLoad(1, "Starting Gemma on the GPU… first start can take a minute", false);
       GPU_LOG.last = "";
-      const engine = await lib.Engine.create({model: src, mainExecutorSettings: {maxNumTokens: ctxVal()}});
+      const engine = await lib.Engine.create({model: src, mainExecutorSettings: {maxNumTokens: ctxVal(card)}});
       showLoad(1, "Testing Gemma on your GPU…");
       try {
         const t = await engine.createConversation({preface: {messages: [], extra_context: {enable_thinking: false}}, sessionConfig: {maxOutputTokens: 4}});
@@ -883,7 +884,7 @@ async function nativeChat({system, history, user, eff, chatId, signal, onDelta, 
       if (!c.vision) {
         if (!c.canVision) throw new Error("This model can't see images. Use Gemma 4 E4B or E2B (they run natively with vision).");
         onDelta("note", "👁 Turning on vision (one time, ~10–60 s)…");
-        const r = await NATIVE.call("llm.load", {id: c.card.id, ctx: ctxVal(), vision: true});
+        const r = await NATIVE.call("llm.load", {id: c.card.id, ctx: c.ctx || ctxVal(c.card), vision: true});
         Object.assign(c, {backend: r.backend, vision: !!r.vision, maxVisionTokens: r.maxVisionTokens || 0, conv: null}); updateHeader();
         if (!r.vision) { c.canVision = false; updateHeader(); throw new Error((r.visionError || "Vision couldn't start on this phone.") + " The model is still running for text."); }
         onDelta("note", `👁 Vision on (${r.backend})`);
@@ -944,7 +945,7 @@ async function ollamaChat({system, history, user, images, eff, signal, onDelta})
 }
 function engineCtx(){
   const c = E.cur; if (!c) return 4096;
-  if (c.kind === "webllm") return c.ctx;
+  if (c.kind === "webllm" || (c.kind === "native" && c.ctx)) return c.ctx;
   return ctxVal();
 }
 
@@ -2022,14 +2023,14 @@ function renderSettings(){
     <p class="hint" id="privStat">Checking…</p>
     <p class="hint">Keys and tokens are stored in Android's private app storage. They never go into chats, exports, settings backups or cloud backup (backup is disabled for this app), and the token is only sent to huggingface.co, never to the CDNs it redirects to. Chats, memory and models stay on this phone.</p></div>` : ""}
   <div class="sec"><h4>⚙️ Engine</h4>
-    ${NATIVE ? `<label class="row">⚡ Gemma on the GPU (off = CPU only, slower but uses less memory)<input type="checkbox" data-np="gpu"></label>
+    ${NATIVE ? `<label class="field">⚡ Gemma runs on<select data-np-sel="gpuMode"><option value="auto">Auto: GPU, switches a model to CPU if Android runs out of memory</option><option value="gpu">GPU always (fastest prompt reading, most memory)</option><option value="cpu">CPU (memory-safe, nearly as fast at writing)</option></select></label>
     <label class="row">🚀 Speculative decoding: up to 2× faster Gemma, but on some phone GPUs it garbles numbers (e.g. "202026" for 2026). Off = exact output.<input type="checkbox" data-np="spec"></label>
     <p class="hint" id="devInfo"></p>` : ""}
     <label class="field">🕒 Time zone (the date and time the AI uses)<select data-s="tz">${TZ_CHOICES.map(([v, t]) => `<option value="${v}"${(settings.tz || "auto") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <p class="hint" id="tzNow"></p>
     <label class="field">🖼️ Image detail<select data-s="imgDetail">${[["auto", "Auto: tiles when you ask it to read text"], ["text", "Always read small text (4 tiles, slower)"], ["fast", "Fast (one image)"]].map(([v, t]) => `<option value="${v}"${(settings.imgDetail || "auto") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <label class="field">Device<select data-s="device">${[["auto", `Auto (detected: ${DETECTED_MOBILE ? "phone" : "PC"})`], ["phone", "Phone"], ["pc", "PC"]].map(([v, t]) => `<option value="${v}"${settings.device === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-    <label class="field">Context length (model memory, needs a model restart)<select data-s="ctx">${[0, 2048, 4096, 8192, 16384, 32768].map(v => `<option value="${v}"${+settings.ctx === v ? " selected" : ""}>${v ? v.toLocaleString() + " tokens" + (v >= 16384 ? " (PC, uses much more memory)" : "") : "Auto (phone 8K · PC 16K)"}</option>`).join("")}</select></label>
+    <label class="field">Context length (model memory, needs a model restart)<select data-s="ctx">${[0, 2048, 4096, 8192, 16384, 32768].map(v => `<option value="${v}"${+settings.ctx === v ? " selected" : ""}>${v ? v.toLocaleString() + " tokens" + (v >= 16384 ? " (PC, uses much more memory)" : "") : "Auto (phone 8K, 4K for E4B and bigger · PC 16K)"}</option>`).join("")}</select></label>
   </div>
   <div class="sec"><h4>🧠 Memory</h4>
     <label class="row">Memory on (shared by every model and chat)<input type="checkbox" data-s="memoryOn"${settings.memoryOn ? " checked" : ""}></label>
@@ -2062,6 +2063,10 @@ async function renderDiag(){
   if (d.lastCrash) lines.push(`Last crash during: ${d.lastCrash} (${t(d.lastCrashAt)})`);
   if (d.badSteps?.length) lines.push("Skipped setups: " + d.badSteps.join(", "));
   if (d.rendererDiedAt) lines.push(`Page restarted for memory: ${t(d.rendererDiedAt)}`);
+  if (d.availMB) lines.push(`Free RAM now: ${(d.availMB / 1024).toFixed(1)} GB`);
+  const mk = Object.entries(d.memKills || {}).filter(([, n]) => n > 0);
+  if (mk.length) lines.push("Moved to CPU after memory kills: " + mk.map(([id, n]) => `${cardById(id)?.name || id} (×${n})`).join(", "));
+  if (d.trail?.length) lines.push("Last engine steps (free RAM · app RAM):\n" + d.trail.map(l => `  ${t(+l[0])} ${l[1]} ${l[2]} ${l[3]} · ${(l[4] / 1024).toFixed(1)} GB free · app ${(l[5] / 1024).toFixed(1)} GB${l[6] ? " · " + l[6] : ""}`).join("\n"));
   for (const x of d.exits || []) lines.push(`${t(x.at)}: ${x.reason}${x.description ? " (" + x.description + ")" : ""}${x.pssKB ? ` · mem ${Math.round(x.pssKB / 1024)} MB` : ""}`);
   if (d.javaCrash) lines.push("Java crash:\n" + d.javaCrash.slice(0, 1200));
   el.textContent = diagText = lines.join("\n");
@@ -2070,6 +2075,7 @@ async function renderNativePrefs(){
   if (!NATIVE) return;
   const [p, inf] = await Promise.all([NATIVE.call("prefs.get").catch(() => ({})), NATIVE.call("info").catch(() => ({}))]);
   for (const k of ["lock", "secure", "gpu", "spec"]) { const el = document.querySelector(`[data-np="${k}"]`); if (el) el.checked = !!p[k]; }
+  const gm = document.querySelector('[data-np-sel="gpuMode"]'); if (gm) gm.value = p.gpuMode || "auto";
   const lk = document.querySelector('[data-np="lock"]'); if (lk && !p.canLock) { lk.disabled = true; lk.checked = false; }
   WEB.brave = !!p.braveKey;
   const ss = $("#searchStat"); if (ss && p.braveKey) ss.textContent = "✅ Using your Brave Search key first, then DuckDuckGo, Bing and Mojeek. Pages are read by the app itself, with no proxy. Tap the 🌐 chip to switch between auto, search and deep research.";
@@ -2121,6 +2127,13 @@ async function renderStoreStat(){
 }
 function updatePrev(){ refreshNow().then(() => { const p = $("#sysPrev"); if (p) p.textContent = buildSystem(settings.mode === "auto" ? "auto" : settings.mode, effortCfg()); }); const p = $("#sysPrev"); if (p) p.textContent = buildSystem(settings.mode === "auto" ? "auto" : settings.mode, effortCfg()); }
 $("#settingsBody").addEventListener("input", e => {
+  const sel = e.target.dataset.npSel;
+  if (sel && NATIVE) {
+    NATIVE.call("prefs.set", {[sel]: e.target.value, ...(e.target.value === "auto" ? {} : {})}).then(() => {
+      toast(E.cur?.kind === "native" ? "Turn the model off and on to apply" : "Saved");
+    }, err => toast(err.message, true));
+    return;
+  }
   const np = e.target.dataset.np;
   if (np && NATIVE) {
     NATIVE.call("prefs.set", {[np]: e.target.checked}).then(() => {
@@ -2208,6 +2221,10 @@ updateHeader(); renderModes(); renderMsgs();
       const [mid, be, spec, vis] = String(dg.crashedStep).split("|");
       toast(`⚠ Last time the app crashed while starting ${cardById(mid)?.name || mid}${be && be !== "info" ? ` (${be}${vis && vis !== "vision=off" ? ", " + vis.replace("=", " on ") : ""})` : ""}. That setup is now skipped. Details: Settings → Diagnostics.`, true);
       return;   // never auto-load into the same crash
+    }
+    if (dg.memKilled) {
+      toast(`🛟 Android closed Nebula because the phone ran out of memory while ${cardById(dg.memKilled)?.name || dg.memKilled} was on the GPU. Next time it will run on the CPU (memory-safe). Tap Run to start it.`, true);
+      return;
     }
     if (rendererDied) { toast("⚠ The app's page was restarted for memory. Not auto-loading the model this time.", true); return; }
     if (settings.autoStart && settings.lastModel) {

@@ -61,6 +61,21 @@ Also in this release:
 - **Crash guard (`LoadPlan` + `CrashGuard`):** each native step's key is committed to disk before it runs. If the process dies in it, the next launch marks that key bad, skips it, and doesn't auto-load.
 - **Settings → 🩺 Diagnostics:** Android's `ApplicationExitInfo` (native crash, low memory, ANR…, with memory use), the crashed and skipped setups, any Java crash stack, a Copy report button, and Reset safe mode.
 
+## Memory (1.3.2)
+
+On the S25 Ultra (12 GB), Android's diagnostics showed `killed: low memory` after the model had finished loading. Measured peak RSS on the desktop CPU runtime:
+
+| Model | ctx 2K | ctx 4K | ctx 8K | + vision | + spec |
+|---|---|---|---|---|---|
+| E4B abliterated | 2.89 GB | 2.98 GB | 3.16 GB | +0.06 GB | +0.08 GB |
+| E2B abliterated | – | 1.44 GB | 1.54 GB | | |
+
+The weights dominate, and context, vision and speculative decoding add little. On the phone's GPU the weights are copied into GPU memory, which is the same RAM, so E4B on the GPU can exceed what Android lets one app hold. Google's S26 Ultra numbers show the CPU decodes nearly as fast (E2B: 46.9 vs 52.1 tok/s); only prompt reading is slower. On the CPU the weights stay file-backed, so the kernel can page them instead of killing the app.
+
+- **Settings → Engine → Gemma runs on:** Auto (GPU; a model moves to CPU after Android kills the app for memory with it on the GPU) / GPU always / CPU.
+- Memory kills are detected from `ApplicationExitInfo.REASON_LOW_MEMORY` plus the **engine trail** (`Trail`): every load, chat start, first token and finish is logged to disk with free RAM and app RSS. Diagnostics shows the last 16 steps.
+- Phones default to a 4K context for E4B and bigger, and 8K for E2B.
+
 ## Privacy
 
 - Backups are off (`allowBackup=false`, and the data-extraction rules exclude everything), so chats, memory, models and keys never go to Google cloud backup or device transfer.

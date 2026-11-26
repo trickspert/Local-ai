@@ -27,6 +27,7 @@ import java.util.concurrent.Executors
 class NativeLlm(
     private val cacheDir: File,
     private val warn: (String, Throwable?) -> Unit = { _, _ -> },   // android.util.Log on the phone; plain stderr in the desktop test
+    private val trail: (event: String, model: String?, backend: String?, detail: String) -> Unit = { _, _, _, _ -> },
 ) {
     data class Turn(val role: String, val text: String, val images: List<ByteArray> = emptyList())
     data class ChatReq(
@@ -112,6 +113,7 @@ class NativeLlm(
                 cacheDir = File(cacheDir, "litertlm").apply { mkdirs() }.absolutePath,
                 speculativeDecodingConfig = if (at.spec) SpeculativeDecodingConfig(SpeculativeDecodingMode.ADAPTIVE) else null,
             )
+            trail("load.try", id, at.label(), "ctx=$maxTokens")
             guard.begin(at.key(id))
             val e = try { Engine(cfg) } catch (t: Throwable) { guard.end(); lastError = t; continue }
             try {
@@ -121,10 +123,12 @@ class NativeLlm(
                 e.createConversation(ConversationConfig(maxOutputToken = 4)).use { it.sendMessage("Reply with OK.") }
                 guard.end()
                 engine = e; modelId = id; backend = at.backend + if (at.spec) "+spec" else ""; hasVision = at.vision != null
+                trail("load.ok", id, at.label(), "ctx=$maxTokens")
                 return backend
             } catch (t: Throwable) {
                 guard.end()
                 warn("init ${at.key(id)} failed", t)
+                trail("load.fail", id, at.label(), t.message ?: t.toString())
                 lastError = t; runCatching { e.close() }
             }
         }
@@ -164,10 +168,13 @@ class NativeLlm(
                 var finished = false
                 var failed = false
                 val t0 = System.nanoTime(); var chunks = 0
+                trail("chat.start", modelId, backend, "images=${req.images.size} history=${req.history.size} reuse=${req.reuse} chars=${req.user.length}")
+                var first = true
                 val input = if (req.images.isEmpty()) Contents.of(req.user)
                             else Contents.of(req.images.take(MAX_IMAGES).map { Content.ImageBytes(it) } + Content.Text(req.user))
                 conversation.sendMessageAsync(input, object : MessageCallback {
                     override fun onMessage(message: Message) {
+                        if (first) { first = false; trail("chat.first", modelId, backend, "") }
                         message.channels["thought"]?.takeIf { it.isNotEmpty() }?.let { sink.delta("think", it) }
                         val text = message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
                         if (text.isNotEmpty()) { chunks++; sink.delta("raw", text) }
@@ -192,6 +199,7 @@ class NativeLlm(
                     val s = (System.nanoTime() - t0) / 1e9
                     "~${"%.1f".format(chunks / s.coerceAtLeast(0.1))} tok/s · $backend"
                 }
+                trail("chat.done", modelId, backend, stats ?: "")
                 sink.done(stats, false)
             } catch (t: Throwable) {
                 warn("chat failed", t)
@@ -206,7 +214,7 @@ class NativeLlm(
 
     fun resetConversation() { exec.execute { runCatching { conv?.close() }; conv = null } }
 
-    fun unload(done: () -> Unit = {}) { cancel(); exec.execute { closeAll(); done() } }
+    fun unload(done: () -> Unit = {}) { cancel(); exec.execute { closeAll(); trail("unload", null, null, ""); done() } }
 
     companion object { const val MAX_IMAGES = 4 }
 

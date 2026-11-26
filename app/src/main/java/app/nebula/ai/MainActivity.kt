@@ -49,6 +49,7 @@ class MainActivity : FragmentActivity() {
     private val prefs by lazy { Prefs(this) }
     val guard by lazy { CrashGuard(this) }
     private var crashedStep: String? = null   // the native step that killed the previous run, if any
+    private var memKilled: String? = null     // model that was on the GPU when Android killed the app for memory
     private var unlocked = false
 
     private var fileCb: ValueCallback<Array<Uri>>? = null
@@ -87,7 +88,9 @@ class MainActivity : FragmentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        crashedStep = guard.checkOnStart()
+        val lowMem = lastExitWasLowMemory()
+        crashedStep = guard.checkOnStart(lowMem != null).takeIf { lowMem == null }   // memory kills are handled by memKilled
+        memKilled = lowMem?.let { onMemoryKill(it) }
         installJavaCrashLog()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
@@ -254,12 +257,32 @@ class MainActivity : FragmentActivity() {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) }
     }
 
+    /** Timestamp of the previous run's exit if Android killed it for low memory (and we haven't handled it yet). */
+    private fun lastExitWasLowMemory(): Long? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val x = runCatching { getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull() }.getOrNull() ?: return null
+        if (x.reason != android.app.ApplicationExitInfo.REASON_LOW_MEMORY || x.timestamp <= guard.memHandledAt) return null
+        return x.timestamp
+    }
+
+    /** The trail says which model was loaded/running when we were killed; if it was on the GPU, count it. */
+    private fun onMemoryKill(at: Long): String? {
+        guard.memHandledAt = at
+        val (id, be) = Trail.lastModel(this) ?: return null
+        Trail.mark(this, "killed.lowmem", id, be, "")
+        if (!be.startsWith("GPU")) return null
+        guard.addMemKill(id); return id
+    }
+
     /** What Android recorded about how earlier runs ended, plus the crash guard's notes. Shown in Settings → Diagnostics. */
     fun diagnostics(): org.json.JSONObject {
         val o = org.json.JSONObject()
         o.put("version", BuildConfig.VERSION_NAME).put("device", "${Build.MANUFACTURER} ${Build.MODEL}").put("android", Build.VERSION.RELEASE)
             .put("soc", if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else "")
         o.put("crashedStep", crashedStep ?: org.json.JSONObject.NULL)
+        o.put("memKilled", memKilled ?: org.json.JSONObject.NULL).put("memKills", org.json.JSONObject(guard.allMemKills() as Map<*, *>))
+        o.put("trail", org.json.JSONArray(Trail.lines(this).takeLast(16).map { org.json.JSONArray(it) }))
+        o.put("availMB", android.app.ActivityManager.MemoryInfo().also { getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.availMem / 1048576)
         guard.lastCrash()?.let { (k, t) -> o.put("lastCrash", k).put("lastCrashAt", t) }
         o.put("badSteps", org.json.JSONArray(guard.bad().toList()))
         o.put("rendererDiedAt", guard.rendererDiedAt)

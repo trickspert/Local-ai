@@ -25,7 +25,8 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
     private var proxy: JavaScriptReplyProxy? = null
     private val prefs = Prefs(act)
     private val fetcher = WebFetch(braveKey = { prefs.braveKey })
-    val llm = NativeLlm(act.cacheDir) { m, t -> android.util.Log.w("NebulaLlm", m, t) }
+    val llm = NativeLlm(act.cacheDir, { m, t -> android.util.Log.w("NebulaLlm", m, t) },
+        { ev, model, be, detail -> Trail.mark(act, ev, model, be, detail) })
 
     // streamed tokens are batched (~30 fps) so the page isn't flooded with one message per token
     private val tokBuf = StringBuilder()
@@ -97,10 +98,15 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                 "llm.load" -> {
                     val mid = a.getString("id")
                     val f = Downloads.modelFile(act, mid)
-                    llm.load(mid, f, a.optInt("ctx", 8192), prefs.gpu, prefs.speculative,
+                    // auto: GPU, unless Android already killed the app for memory with this model on the GPU → CPU
+                    val kills = act.guard.memKills(mid)
+                    val mode = prefs.gpuMode
+                    val useGpu = when (mode) { "cpu" -> false; "gpu" -> true; else -> kills == 0 }
+                    llm.load(mid, f, a.optInt("ctx", 8192), useGpu, prefs.speculative && useGpu,
                         progress = { t -> event("llmload", t) },
                         result = { r -> r.fold({ ok(id, JSONObject().put("backend", it).put("vision", llm.hasVision).put("maxVisionTokens", llm.maxVisionTokens)
-                                                        .put("visionError", llm.visionError ?: JSONObject.NULL)) },
+                                                        .put("visionError", llm.visionError ?: JSONObject.NULL)
+                                                        .put("memSafe", mode == "auto" && kills > 0).put("memKills", kills).put("gpuMode", mode)) },
                                                 { fail(id, it.message ?: it.toString()) }) },
                         wantVision = a.optBoolean("vision", false), guard = act.guard)
                 }
@@ -155,7 +161,7 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                     if (u.scheme == "https" || u.scheme == "http") act.startActivity(Intent(Intent.ACTION_VIEW, u))
                     ok(id)
                 }
-                "prefs.get" -> ok(id, JSONObject().put("hfToken", prefs.hfToken.isNotBlank()).put("braveKey", prefs.braveKey.isNotBlank()).put("lock", prefs.lock)
+                "prefs.get" -> ok(id, JSONObject().put("gpuMode", prefs.gpuMode).put("hfToken", prefs.hfToken.isNotBlank()).put("braveKey", prefs.braveKey.isNotBlank()).put("lock", prefs.lock)
                     .put("secure", prefs.secure).put("gpu", prefs.gpu).put("spec", prefs.speculative).put("canLock", act.canLock()))
                 "prefs.set" -> {
                     if (a.has("hfToken")) prefs.hfToken = a.getString("hfToken")
@@ -163,6 +169,8 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                     if (a.has("lock")) prefs.lock = a.getBoolean("lock")
                     if (a.has("secure")) { prefs.secure = a.getBoolean("secure"); act.applySecure() }
                     if (a.has("gpu")) prefs.gpu = a.getBoolean("gpu")
+                    if (a.has("gpuMode")) prefs.gpuMode = a.getString("gpuMode").takeIf { it in setOf("auto", "gpu", "cpu") } ?: "auto"
+                    if (a.has("resetMemKills")) act.guard.reset()
                     if (a.has("spec")) prefs.speculative = a.getBoolean("spec")
                     ok(id)
                 }

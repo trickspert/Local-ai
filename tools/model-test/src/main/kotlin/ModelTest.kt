@@ -13,12 +13,13 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "serve") return serve(File(args[1]), args.getOrNull(2)?.toInt() ?: 8765)
     val model = File(args[0])
     val prompts = args.drop(1).ifEmpty { listOf("Reply with one short sentence: what are you?") }
-    val llm = NativeLlm(File(System.getProperty("java.io.tmpdir"), "nebula-test")) { m, t -> System.err.println("warn: $m: ${t?.message}") }
+    val llm = NativeLlm(File(System.getProperty("java.io.tmpdir"), "nebula-test"), warn = { m, t -> System.err.println("warn: $m: ${t?.message}") }, trail = { e, m, b, d -> println("TRAIL $e $m $b $d") })
     val t0 = System.nanoTime()
     val loaded = CountDownLatch(1); var backend = "?"; var loadErr: Throwable? = null
     val spec = System.getenv("NEBULA_SPEC") == "1"
-    llm.load(model.nameWithoutExtension, model, 4096, preferGpu = false, speculative = spec,
-        progress = { println("  … $it") }, result = { r -> r.onSuccess { backend = it }.onFailure { loadErr = it }; loaded.countDown() }, cpuSpeculative = spec)
+    val ctx = System.getenv("NEBULA_CTX")?.toIntOrNull() ?: 4096
+    llm.load(model.nameWithoutExtension, model, ctx, preferGpu = false, speculative = spec,
+        progress = { println("  … $it") }, result = { r -> r.onSuccess { backend = it }.onFailure { loadErr = it }; loaded.countDown() }, cpuSpeculative = spec, wantVision = System.getenv("NEBULA_VISION") == "1")
     loaded.await()
     loadErr?.let { println("RESULT load=FAIL ${it.message}"); System.exit(2) }
     println("RESULT load=OK vision=${llm.hasVision} maxVisionTokens=${llm.maxVisionTokens} backend=$backend seconds=${"%.1f".format((System.nanoTime() - t0) / 1e9)}")
@@ -46,6 +47,8 @@ fun main(args: Array<String>) {
         val t1 = System.nanoTime()
         println("PROMPT: ${if (img != null) "[image ${img.groupValues[1].split("+").joinToString("+") { File(it).name }} budget=${budget ?: "default"}] " else ""}$question\nANSWER: ${text.trim().replace("\n", "\n        ")}\n")
     }
+    // peak resident memory of this process (weights + KV cache + buffers), the number the phone's memory killer sees
+    File("/proc/self/status").readLines().filter { it.startsWith("VmHWM") || it.startsWith("VmRSS") }.forEach { println("MEM $it") }
     val un = CountDownLatch(1); llm.unload { un.countDown() }; un.await()
     System.exit(0)
 }

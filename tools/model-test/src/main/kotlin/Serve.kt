@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
  *   POST /fetch {url, method?, body?, …}  → WebFetch result JSON
  */
 fun serve(model: File, port: Int) {
-    val llm = NativeLlm(File(System.getProperty("java.io.tmpdir"), "nebula-test")) { m, t -> System.err.println("warn: $m: ${t?.message}") }
+    val llm = NativeLlm(File(System.getProperty("java.io.tmpdir"), "nebula-test"), warn = { m, t -> System.err.println("warn: $m: ${t?.message}") }, trail = { e, m, b, d -> println("TRAIL $e $m $b $d") })
     // no DNS in the test container (proxy only): pretend every host is a public address; isPublic() itself is unit-tested
     val web = WebFetch(resolve = { h -> arrayOf(InetAddress.getByAddress(h, byteArrayOf(93.toByte(), 184.toByte(), 215.toByte(), 14.toByte()))) })
     val ready = CountDownLatch(1)
