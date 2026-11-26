@@ -1094,10 +1094,14 @@ const NOT_LOOKUP = /\b(write|poem|story|code|script|function|program|app|essay|e
 /* questions about this conversation itself: answered from chat memory, never from the web */
 const ABOUT_CHAT = /\b((what|which|who|when|where|how (much|many|long|old))\b[^.?!\n]{0,60}\bagain\b|what (was|were|did|have|had) (i|we)( just| been| earlier| before)? (say|said|ask|asked|talk(ing|ed)? about|discuss(ing|ed)?|mention(ed)?|tell you|told you|type|typed|write|wrote|send|sent)|what (did|have) you (just )?(say|said|tell|told|answer|answered|reply|replied|suggest|suggested)|what (was|were) (we|i) (just )?(on|doing|working on)|(summari[sz]e|recap|sum up|go over)( (our|this|the|my|everything in( this| our)?))? (chat|conversation|discussion|thread|messages?)|(our|this) (chat|conversation|discussion)( so far)?|earlier in (this|our|the) (chat|conversation)|(my|the|your) (previous|last|earlier|first|second|other) (message|question|prompt|answer|reply)|(go|scroll) back to|remind me what (i|we|you)|did i (already )?(ask|mention|say|tell you)|have i (already )?(asked|mentioned|said|told you))/i;
 const aboutChat = q => ABOUT_CHAT.test(q);
+/* greetings / small talk: nothing to look up, even in Search or Research mode */
+const SMALLTALK = /^\s*(?:(?:hi+|hey+|hello+|helo|yo+|sup|hiya|howdy|hola|good (?:morning|afternoon|evening|night)|gm|gn|thanks?(?: (?:a lot|so much|you|u))?|thank (?:you|u)(?: so much| a lot| very much)?|thx|ty|tysm|ok(?:ay)?|k+|kk|cool|nice|great|awesome|perfect|lol|lmao|haha+|bye|goodbye|see (?:ya|you)|later|how are (?:you|u|things)(?: doing)?|how'?s it going|what'?s up|wh?a?ss?up|who are (?:you|u)|what are (?:you|u)|yes|no|yep|yeah|nope|nah|sure|bro|dude)[\s!.?,]*)+(?:bro|dude|man|there|nebula|buddy)?[\s!.?,:)😀-🙏]*$/iu;
+const smallTalk = q => q.length <= 60 && SMALLTALK.test(q);
 async function runLookups(q, eff, mode, web, prev, onNote, photo){
   const force = web !== "auto", deep = web === "research" || (web === "auto" && eff.lookup >= 3);
   const out = {parts: [], sources: []};
   if (aboutChat(q)) { onNote("💬 From this chat"); return out; }   // no math/units/web: the answer is in the conversation
+  if (smallTalk(q)) return out;   // "hi", "thanks bro", "ok": just talk
   // a photo in this message or the last couple of turns: in auto mode the answer is in the picture, not on the web
   const recentPhoto = photo || prev.slice(-4).some(m => m.images?.length);
   if (web === "auto" && recentPhoto && !/\b(search|google|web|online|internet|look (it|this|that)? ?up|latest|price|buy|where can i)\b/i.test(q)) {
