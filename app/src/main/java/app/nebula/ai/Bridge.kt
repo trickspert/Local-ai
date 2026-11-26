@@ -108,7 +108,8 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                                                         .put("visionError", llm.visionError ?: JSONObject.NULL)
                                                         .put("memSafe", mode == "auto" && kills > 0).put("memKills", kills).put("gpuMode", mode)) },
                                                 { fail(id, it.message ?: it.toString()) }) },
-                        wantVision = a.optBoolean("vision", false), guard = act.guard)
+                        wantVision = a.optBoolean("vision", false), guard = act.guard,
+                        template = a.optString("template", "").ifBlank { null })
                 }
                 "llm.chat" -> {
                     val req = a.getString("req")

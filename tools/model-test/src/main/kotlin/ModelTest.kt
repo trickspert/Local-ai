@@ -19,7 +19,7 @@ fun main(args: Array<String>) {
     val spec = System.getenv("NEBULA_SPEC") == "1"
     val ctx = System.getenv("NEBULA_CTX")?.toIntOrNull() ?: 4096
     llm.load(model.nameWithoutExtension, model, ctx, preferGpu = false, speculative = spec,
-        progress = { println("  … $it") }, result = { r -> r.onSuccess { backend = it }.onFailure { loadErr = it }; loaded.countDown() }, cpuSpeculative = spec, wantVision = System.getenv("NEBULA_VISION") == "1")
+        progress = { println("  … $it") }, result = { r -> r.onSuccess { backend = it }.onFailure { loadErr = it }; loaded.countDown() }, cpuSpeculative = spec, wantVision = System.getenv("NEBULA_VISION") == "1", template = System.getenv("NEBULA_TEMPLATE"))
     loaded.await()
     loadErr?.let { println("RESULT load=FAIL ${it.message}"); System.exit(2) }
     println("RESULT load=OK vision=${llm.hasVision} maxVisionTokens=${llm.maxVisionTokens} backend=$backend seconds=${"%.1f".format((System.nanoTime() - t0) / 1e9)}")

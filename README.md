@@ -76,6 +76,20 @@ The weights dominate, and context, vision and speculative decoding add little. O
 - Memory kills are detected from `ApplicationExitInfo.REASON_LOW_MEMORY` plus the **engine trail** (`Trail`): every load, chat start, first token and finish is logged to disk with free RAM and app RSS. Diagnostics shows the last 16 steps.
 - Phones default to a 4K context for E4B and bigger, and 8K for E2B.
 
+## Qwen runs natively (1.3.4)
+
+On the S25 Ultra, Qwen via WebLLM/WebGPU hit "Device was lost" even on "Hi". That's the WebView's WebGPU, which the app can't fix. So Qwen now runs on the native LiteRT-LM engine, like Gemma. Tested on 2026-11-26 through `NativeLlm.kt` (CPU here):
+
+| Card | File | Hotwire | 17×23 | Peak RSS |
+|---|---|---|---|---|
+| Qwen3 0.6B | litert-community `Qwen3-0.6B.litertlm` @8d42ab5 | answered | ✓ | 1.9 GB |
+| Qwen3 1.7B | litert-community `Qwen3_1.7B.litertlm` @c421cc3 | refused | ✓ | 3.2 GB |
+| Qwen3.5 4B | litert-community `…mixed_int4_gpu_composite_v0200` @d1d2c9e | refused | ✓ | 3.6 GB |
+| Qwen2.5 3B abliterated | Sean1357 `model.litertlm` @c5ef978 + ChatML override | answered | ✓ | 3.4 GB |
+| (Qwen3 4B abliterated, internetov1488) | works with ChatML override | answered | ✓ | **5.6 GB**: not offered on phones |
+
+Both community abliterated files ship a chat template the runtime can't execute ("Failed to apply template"). `NativeLlm` supplies its own ChatML template (`template: "chatml"`), and that fixed both. The WebGPU Qwen cards remain under "🧪 experimental".
+
 ## Privacy
 
 - Backups are off (`allowBackup=false`, and the data-extraction rules exclude everything), so chats, memory, models and keys never go to Google cloud backup or device transfer.

@@ -60,6 +60,8 @@ class NativeLlm(
     object NoGuard : Guard { override fun isBad(key: String) = false; override fun begin(key: String) {}; override fun end() {} }
 
     @Volatile var visionError: String? = null; private set
+    /** Chat template override (Jinja) for model files whose built-in template the runtime can't run. */
+    @Volatile var chatTemplate: String? = null; private set
 
     /**
      * Loads [file] text-only by default (the path that works on every phone). With [wantVision] it adds Gemma's
@@ -68,10 +70,10 @@ class NativeLlm(
      */
     fun load(id: String, file: File, maxTokens: Int, preferGpu: Boolean, speculative: Boolean,
              progress: (String) -> Unit, result: (Result<String>) -> Unit, cpuSpeculative: Boolean = false,
-             wantVision: Boolean = false, guard: Guard = NoGuard) {
+             wantVision: Boolean = false, guard: Guard = NoGuard, template: String? = null) {
         exec.execute {
             result(runCatching {
-                closeAll(); visionError = null
+                closeAll(); visionError = null; chatTemplate = TEMPLATES[template]
                 require(file.exists() && file.length() > 0) { "model file is missing; download it again" }
                 runCatching { ExperimentalFlags.enableBenchmark = true }
                 if (wantVision) {
@@ -120,7 +122,7 @@ class NativeLlm(
                 e.initialize()
                 // real generation self-test, so a GPU that only fails at decode time falls back now
                 progress("Testing the model on the ${at.label()}…")
-                e.createConversation(ConversationConfig(maxOutputToken = 4)).use { it.sendMessage("Reply with OK.") }
+                e.createConversation(ConversationConfig(maxOutputToken = 4, chatTemplate = chatTemplate)).use { it.sendMessage("Reply with OK.") }
                 guard.end()
                 engine = e; modelId = id; backend = at.backend + if (at.spec) "+spec" else ""; hasVision = at.vision != null
                 trail("load.ok", id, at.label(), "ctx=$maxTokens")
@@ -156,6 +158,7 @@ class NativeLlm(
                         samplerConfig = SamplerConfig(req.topK, req.topP, req.temperature, 0),
                         maxOutputToken = req.maxTokens.takeIf { it > 0 },
                         thinkingConfig = ThinkingConfig(req.think),
+                        chatTemplate = chatTemplate,
                     ))
                     conv = c
                 }
@@ -216,7 +219,18 @@ class NativeLlm(
 
     fun unload(done: () -> Unit = {}) { cancel(); exec.execute { closeAll(); trail("unload", null, null, ""); done() } }
 
-    companion object { const val MAX_IMAGES = 4 }
+    companion object {
+        const val MAX_IMAGES = 4
+        /** ChatML (Qwen), written with only the Jinja features the runtime supports; content may be a string or a list of parts. */
+        private const val CHATML = """{%- for message in messages -%}
+{{- '<|im_start|>' ~ message.role ~ '\n' -}}
+{%- if message.content is string -%}{{- message.content -}}
+{%- else -%}{%- for part in message.content -%}{%- if part.type == 'text' -%}{{- part.text -}}{%- endif -%}{%- endfor -%}{%- endif -%}
+{{- '<|im_end|>\n' -}}
+{%- endfor -%}
+{%- if add_generation_prompt -%}{{- '<|im_start|>assistant\n' -}}{%- endif -%}"""
+        val TEMPLATES = mapOf("chatml" to CHATML)
+    }
 
     private fun closeAll() {
         runCatching { conv?.close() }; conv = null
