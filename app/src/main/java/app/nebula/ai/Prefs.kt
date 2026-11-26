@@ -31,6 +31,31 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putBoolean("spec2", v).apply()
 }
 
+/**
+ * Crash guard storage. [begin] is a synchronous commit (it must hit disk before the native call that may kill us);
+ * [checkOnStart] turns a leftover "pending" step from a dead process into a bad key that LoadPlan skips.
+ */
+class CrashGuard(ctx: Context) : NativeLlm.Guard {
+    private val sp = ctx.getSharedPreferences("nebula.guard", Context.MODE_PRIVATE)
+    override fun isBad(key: String) = key in (sp.getStringSet("bad", emptySet()) ?: emptySet())
+    override fun begin(key: String) { sp.edit().putString("pending", key).putLong("pendingAt", System.currentTimeMillis()).commit() }
+    override fun end() { sp.edit().remove("pending").commit() }
+    /** Call once per process start. Returns the step that crashed last time, or null. */
+    fun checkOnStart(): String? {
+        val p = sp.getString("pending", null) ?: return null
+        val bad = (sp.getStringSet("bad", emptySet()) ?: emptySet()) + p
+        sp.edit().putStringSet("bad", bad).remove("pending")
+            .putString("lastCrash", p).putLong("lastCrashAt", sp.getLong("pendingAt", System.currentTimeMillis())).commit()
+        return p
+    }
+    fun bad(): Set<String> = sp.getStringSet("bad", emptySet()) ?: emptySet()
+    fun lastCrash(): Pair<String, Long>? = sp.getString("lastCrash", null)?.let { it to sp.getLong("lastCrashAt", 0) }
+    fun reset() { sp.edit().clear().commit() }
+    var rendererDiedAt: Long
+        get() = sp.getLong("rendererDiedAt", 0)
+        set(v) { sp.edit().putLong("rendererDiedAt", v).commit() }
+}
+
 /** Saves a file to the public Downloads/Nebula folder (MediaStore, no storage permission needed). */
 object FileSaver {
     fun save(ctx: Context, name: String, mime: String, text: String?, base64: String?): String {

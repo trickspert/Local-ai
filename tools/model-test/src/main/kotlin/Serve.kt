@@ -52,6 +52,16 @@ fun serve(model: File, port: Int) {
         })
         done.await(); os.close()
     }
+    srv.createContext("/load") { ex ->   // same as the app's llm.load: {vision}
+        val a = JSONObject(ex.requestBody.readBytes().decodeToString())
+        val done = CountDownLatch(1); var out = JSONObject()
+        llm.load(model.nameWithoutExtension, model, 8192, preferGpu = false, speculative = false, progress = { println("  … $it") },
+            result = { r -> out = r.fold({ JSONObject().put("backend", it).put("vision", llm.hasVision).put("maxVisionTokens", llm.maxVisionTokens).put("visionError", llm.visionError ?: JSONObject.NULL) },
+                                         { JSONObject().put("error", it.message) }); done.countDown() },
+            wantVision = a.optBoolean("vision", false))
+        done.await(); println("load(vision=${a.optBoolean("vision")}): $out")
+        val b = out.toString().toByteArray(); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) }
+    }
     srv.createContext("/info") { ex -> val b = JSONObject().put("vision", llm.hasVision).put("maxVisionTokens", llm.maxVisionTokens).put("backend", llm.backend).toString().toByteArray()
         ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) } }
     srv.start(); println("SERVING on http://127.0.0.1:$port")

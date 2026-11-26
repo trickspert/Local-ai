@@ -52,6 +52,15 @@ Also in this release:
 - When a conversation is rebuilt, the latest photo is resent.
 - In auto mode, follow-ups about a recent photo stay in the chat instead of searching the web.
 
+## Crash safety (1.3.1)
+
+1.3.0 crashed on a Galaxy S25 Ultra at "Testing the model on the GPU". That build started every Gemma with the vision encoder on the GPU, and with speculative decoding newly off. Native crashes can't be caught, and auto-start then reloaded into the same crash. Since 1.3.1:
+
+- **Models start text-only.** The vision encoder loads only when a photo is attached (GPU encoder, then CPU encoder). If vision can't start, the model keeps running text-only and the app says why.
+- **Text ladder:** plain GPU → GPU+spec (the setup measured at ~40 tok/s on the S25 Ultra; the app warns that numbers can be garbled) → CPU.
+- **Crash guard (`LoadPlan` + `CrashGuard`):** each native step's key is committed to disk before it runs. If the process dies in it, the next launch marks that key bad, skips it, and doesn't auto-load.
+- **Settings → 🩺 Diagnostics:** Android's `ApplicationExitInfo` (native crash, low memory, ANR…, with memory use), the crashed and skipped setups, any Java crash stack, a Copy report button, and Reset safe mode.
+
 ## Privacy
 
 - Backups are off (`allowBackup=false`, and the data-extraction rules exclude everything), so chats, memory, models and keys never go to Google cloud backup or device transfer.

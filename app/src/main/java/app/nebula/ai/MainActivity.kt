@@ -47,6 +47,8 @@ class MainActivity : FragmentActivity() {
     private lateinit var lockView: View
     private var bridge: Bridge? = null
     private val prefs by lazy { Prefs(this) }
+    val guard by lazy { CrashGuard(this) }
+    private var crashedStep: String? = null   // the native step that killed the previous run, if any
     private var unlocked = false
 
     private var fileCb: ValueCallback<Array<Uri>>? = null
@@ -85,6 +87,8 @@ class MainActivity : FragmentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        crashedStep = guard.checkOnStart()
+        installJavaCrashLog()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
         applySecure()
@@ -135,6 +139,7 @@ class MainActivity : FragmentActivity() {
             }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 // the GPU-heavy page can be killed under memory pressure: rebuild instead of crashing the app
+                guard.rendererDiedAt = System.currentTimeMillis()   // the page won't auto-load a model right after this
                 bridge?.dispose(); bridge = null
                 root.removeView(web); web.destroy()
                 recreate(); return true
@@ -247,6 +252,52 @@ class MainActivity : FragmentActivity() {
     private fun openExternal(u: Uri) {
         if (u.scheme != "https" && u.scheme != "http") return
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) }
+    }
+
+    /** What Android recorded about how earlier runs ended, plus the crash guard's notes. Shown in Settings → Diagnostics. */
+    fun diagnostics(): org.json.JSONObject {
+        val o = org.json.JSONObject()
+        o.put("version", BuildConfig.VERSION_NAME).put("device", "${Build.MANUFACTURER} ${Build.MODEL}").put("android", Build.VERSION.RELEASE)
+            .put("soc", if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else "")
+        o.put("crashedStep", crashedStep ?: org.json.JSONObject.NULL)
+        guard.lastCrash()?.let { (k, t) -> o.put("lastCrash", k).put("lastCrashAt", t) }
+        o.put("badSteps", org.json.JSONArray(guard.bad().toList()))
+        o.put("rendererDiedAt", guard.rendererDiedAt)
+        if (Build.VERSION.SDK_INT >= 30) runCatching {
+            val am = getSystemService(android.app.ActivityManager::class.java)
+            val arr = org.json.JSONArray()
+            for (x in am.getHistoricalProcessExitReasons(packageName, 0, 6)) {
+                arr.put(org.json.JSONObject().put("at", x.timestamp).put("reason", exitName(x.reason)).put("description", x.description ?: "")
+                    .put("status", x.status).put("pssKB", x.pss).put("rssKB", x.rss).put("importance", x.importance))
+            }
+            o.put("exits", arr)
+        }
+        java.io.File(filesDir, "java-crash.txt").takeIf { it.exists() }?.let { o.put("javaCrash", it.readText().take(4000)) }
+        return o
+    }
+
+    private fun exitName(r: Int) = when (r) {
+        android.app.ApplicationExitInfo.REASON_CRASH -> "Java crash"
+        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash (GPU driver / model runtime)"
+        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "killed: low memory"
+        android.app.ApplicationExitInfo.REASON_ANR -> "not responding (ANR)"
+        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "killed: excessive resource use"
+        android.app.ApplicationExitInfo.REASON_SIGNALED -> "killed by signal"
+        android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "closed normally"
+        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "closed by user"
+        android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "force-stopped"
+        android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "permission change"
+        android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "dependency died"
+        android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "initialization failure"
+        else -> "other ($r)"
+    }
+
+    private fun installJavaCrashLog() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { java.io.File(filesDir, "java-crash.txt").writeText("${java.util.Date()} thread=${t.name}\n${android.util.Log.getStackTraceString(e)}") }
+            prev?.uncaughtException(t, e)
+        }
     }
 
     companion object {

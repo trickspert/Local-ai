@@ -50,54 +50,85 @@ class NativeLlm(
     @Volatile var maxVisionTokens = 0; private set   // largest per-image budget the file allows (0 = unknown)
     @Volatile private var cancelled = false
 
-    /** Loads [file]; tries GPU (+speculative decoding) → GPU → CPU, each with the vision encoder when the file has one
-     *  (and once more without it if vision is what fails). Returns the backend that worked; see [hasVision]. */
+    /** Remembers which native step is running so a crash in it can be skipped next launch (see [LoadPlan]). */
+    interface Guard {
+        fun isBad(key: String): Boolean
+        fun begin(key: String)
+        fun end()
+    }
+    object NoGuard : Guard { override fun isBad(key: String) = false; override fun begin(key: String) {}; override fun end() {} }
+
+    @Volatile var visionError: String? = null; private set
+
+    /**
+     * Loads [file] text-only by default (the path that works on every phone). With [wantVision] it adds Gemma's
+     * vision encoder, GPU first then CPU; if vision can't start, the model is loaded text-only again and
+     * [visionError] says why. Every native step is wrapped in [guard] so a hard crash is never repeated.
+     */
     fun load(id: String, file: File, maxTokens: Int, preferGpu: Boolean, speculative: Boolean,
-             progress: (String) -> Unit, result: (Result<String>) -> Unit, cpuSpeculative: Boolean = false) {
+             progress: (String) -> Unit, result: (Result<String>) -> Unit, cpuSpeculative: Boolean = false,
+             wantVision: Boolean = false, guard: Guard = NoGuard) {
         exec.execute {
             result(runCatching {
-                closeAll()
+                closeAll(); visionError = null
                 require(file.exists() && file.length() > 0) { "model file is missing; download it again" }
                 runCatching { ExperimentalFlags.enableBenchmark = true }
-                // does this .litertlm carry a vision encoder? (Gemma 4 E2B/E4B do; text-only conversions don't)
-                val (fileVision, maxVis) = runCatching { ModelInfo.from(file.absolutePath).use { it.inputModalities().vision to runCatching { it.maxVisionTokenBudget() }.getOrDefault(0) } }
-                    .onFailure { warn("couldn't read model info", it) }.getOrDefault(false to 0)
-                maxVisionTokens = maxVis
-                val base = buildList {
-                    if (preferGpu && speculative) add("GPU" to true)
-                    if (preferGpu) add("GPU" to false)
-                    if (cpuSpeculative && speculative) add("CPU" to true)   // desktop test only
-                    add("CPU" to false)
-                }
-                val tries = (if (fileVision) base.map { Triple(it.first, it.second, true) } else emptyList()) + base.map { Triple(it.first, it.second, false) }
-                var last: Throwable? = null
-                for ((be, spec, vis) in tries) {
-                    progress("Starting ${file.nameWithoutExtension} on the $be${if (spec) " (speculative decoding)" else ""}${if (vis) " with vision" else ""}… first start can take a minute")
-                    val cfg = EngineConfig(
-                        modelPath = file.absolutePath,
-                        backend = if (be == "GPU") Backend.GPU() else Backend.CPU(),
-                        visionBackend = if (!vis) null else if (be == "GPU") Backend.GPU() else Backend.CPU(),
-                        maxNumTokens = maxTokens,
-                        maxNumImages = if (vis) MAX_IMAGES else null,
-                        cacheDir = File(cacheDir, "litertlm").apply { mkdirs() }.absolutePath,
-                        speculativeDecodingConfig = if (spec) SpeculativeDecodingConfig(SpeculativeDecodingMode.ADAPTIVE) else null,
-                    )
-                    val e = Engine(cfg)
-                    try {
-                        e.initialize()
-                        // real generation self-test, so a GPU that only fails at decode time falls back now
-                        progress("Testing the model on the $be…")
-                        e.createConversation(ConversationConfig(maxOutputToken = 4)).use { it.sendMessage("Reply with OK.") }
-                        engine = e; modelId = id; backend = be + if (spec) "+spec" else ""; hasVision = vis
-                        return@runCatching backend!!
-                    } catch (t: Throwable) {
-                        warn("init on $be spec=$spec vision=$vis failed", t)
-                        last = t; runCatching { e.close() }
+                if (wantVision) {
+                    // read the vision token budget from the file header; guarded because it's a native call
+                    val infoKey = "$id|${LoadPlan.INFO_STAGE}"
+                    if (!guard.isBad(infoKey)) {
+                        guard.begin(infoKey)
+                        try { maxVisionTokens = ModelInfo.from(file.absolutePath).use { runCatching { it.maxVisionTokenBudget() }.getOrDefault(0) } }
+                        catch (t: Throwable) { warn("couldn't read model info", t) }
+                        finally { guard.end() }
                     }
+                    if (maxVisionTokens <= 0) maxVisionTokens = 280   // Gemma 4 E2B/E4B value, measured
+                    val vis = LoadPlan.plan(id, LoadPlan.vision(preferGpu), guard::isBad)
+                    val r = tryAll(id, file, maxTokens, vis, progress, guard)
+                    if (r != null) return@runCatching r
+                    visionError = if (vis.isEmpty()) "Vision crashed this phone before, so it stays off for this model (Settings → Diagnostics → Reset safe mode to retry)."
+                                  else "Vision couldn't start on this phone: ${lastError?.message ?: "unknown error"}"
+                    progress("Vision unavailable, starting text-only…")
                 }
-                throw IllegalStateException("Couldn't start the model: ${last?.message ?: last}")
+                val txt = LoadPlan.plan(id, LoadPlan.text(preferGpu, speculative, cpuSpeculative), guard::isBad)
+                if (txt.isEmpty()) throw IllegalStateException("Every way of starting this model crashed the app before. Open Settings → Diagnostics, send the report, then tap Reset safe mode to try again.")
+                tryAll(id, file, maxTokens, txt, progress, guard)
+                    ?: throw IllegalStateException("Couldn't start the model: ${lastError?.message ?: lastError}")
             })
         }
+    }
+
+    @Volatile private var lastError: Throwable? = null
+
+    private fun tryAll(id: String, file: File, maxTokens: Int, attempts: List<LoadPlan.Attempt>, progress: (String) -> Unit, guard: Guard): String? {
+        for (at in attempts) {
+            progress("Starting ${file.nameWithoutExtension} on the ${at.label()}… first start can take a minute")
+            val cfg = EngineConfig(
+                modelPath = file.absolutePath,
+                backend = if (at.backend == "GPU") Backend.GPU() else Backend.CPU(),
+                visionBackend = when (at.vision) { "GPU" -> Backend.GPU(); "CPU" -> Backend.CPU(); else -> null },
+                maxNumTokens = maxTokens,
+                maxNumImages = if (at.vision != null) MAX_IMAGES else null,
+                cacheDir = File(cacheDir, "litertlm").apply { mkdirs() }.absolutePath,
+                speculativeDecodingConfig = if (at.spec) SpeculativeDecodingConfig(SpeculativeDecodingMode.ADAPTIVE) else null,
+            )
+            guard.begin(at.key(id))
+            val e = try { Engine(cfg) } catch (t: Throwable) { guard.end(); lastError = t; continue }
+            try {
+                e.initialize()
+                // real generation self-test, so a GPU that only fails at decode time falls back now
+                progress("Testing the model on the ${at.label()}…")
+                e.createConversation(ConversationConfig(maxOutputToken = 4)).use { it.sendMessage("Reply with OK.") }
+                guard.end()
+                engine = e; modelId = id; backend = at.backend + if (at.spec) "+spec" else ""; hasVision = at.vision != null
+                return backend
+            } catch (t: Throwable) {
+                guard.end()
+                warn("init ${at.key(id)} failed", t)
+                lastError = t; runCatching { e.close() }
+            }
+        }
+        return null
     }
 
     fun chat(req: ChatReq, sink: Sink) {
@@ -126,9 +157,9 @@ class NativeLlm(
                 }
                 val conversation = c!!
                 if (req.images.isNotEmpty() && !hasVision) throw IllegalStateException("This model can't see images (no vision encoder in the file).")
-                if (req.images.isNotEmpty()) runCatching {   // never ask for more detail than the file supports
-                    ExperimentalFlags.visualTokenBudget = req.visionTokens?.let { if (maxVisionTokens > 0) it.coerceAtMost(maxVisionTokens) else it }
-                }
+                // only touch the experimental budget flag to go *below* the file's default; never above it
+                val budget = req.visionTokens?.takeIf { it > 0 && maxVisionTokens > 0 && it < maxVisionTokens }
+                runCatching { ExperimentalFlags.visualTokenBudget = budget }
                 val lock = Object()
                 var finished = false
                 var failed = false

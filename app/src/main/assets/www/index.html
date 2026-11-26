@@ -648,8 +648,10 @@ async function loadModel(card, file, boot){
       }
       showLoad(1, `Starting ${card.name} natively… first start can take a minute`, false);
       const off = NATIVE.on("llmload", t => showLoad(1, t, false));
-      let r; try { r = await NATIVE.call("llm.load", {id: card.id, ctx: ctxVal()}); } finally { off(); }
-      E.cur = {card, kind:"native", backend: r.backend, vision: !!r.vision, maxVisionTokens: r.maxVisionTokens || 0, conv:null};
+      // text-only start (the path that works on every phone); vision loads on demand with the first photo
+      let r; try { r = await NATIVE.call("llm.load", {id: card.id, ctx: ctxVal(), vision: false}); } finally { off(); }
+      E.cur = {card, kind:"native", backend: r.backend, vision: !!r.vision, canVision: !!(card.vision || card.file), maxVisionTokens: r.maxVisionTokens || 0, conv:null};
+      if (String(r.backend).includes("+spec")) NATIVE.call("prefs.get").then(p => { if (!p.spec) toast("⚠ Plain GPU crashed on this phone before, so Gemma runs on GPU + speculative decoding (fast, but long numbers can come out garbled).", true); }, () => {});
     } else if (card.engine !== "ollama" && !(await hasWebGPU()))
       throw new Error(NATIVE ? "WebGPU isn't available in this phone's Android System WebView, so Qwen (WebLLM) models can't run. Update \"Android System WebView\" from the Play Store, or use a Gemma model (native) or Ollama."
                              : "WebGPU isn't available. Use Chrome on Android 12+ (check chrome://gpu), or the Ollama server option.");
@@ -806,7 +808,7 @@ async function litertChat({system, history, user, eff, chatId, signal, onDelta})
    Gemma 4's encoder gives each image at most ~280 tokens, so small print in a whole photo gets blurred.
    Measured on Gemma 4 E4B (2026-11-26): a dense warranty card read 3/6 facts right as one image, 6/6 as
    4 overlapping tiles. So questions that need reading send tiles; everything else sends one image. */
-const canSee = () => E.cur?.kind === "ollama" || (E.cur?.kind === "native" && E.cur.vision);
+const canSee = () => E.cur?.kind === "ollama" || (E.cur?.kind === "native" && (E.cur.vision || E.cur.canVision));
 const imgSrc = b => `data:image/${b.startsWith("/9j/") ? "jpeg" : "png"};base64,${b}`;
 const READS_TEXT = /\b(read|reads|reading|text|ocr|says?|written|writing|handwrit\w*|transcribe|translate|receipt|invoice|bill|document|page|screenshot|code|error|bug|number|numbers|serial|price|prices|total|sign|label|menu|ingredients|extract|copy|scan|letter|form|table|spreadsheet|chart|graph|math|equation|homework|word|words|caption|address|phone|email|date|name)\b/i;
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("couldn't open the image")); i.src = src; });
@@ -878,7 +880,15 @@ async function nativeChat({system, history, user, eff, chatId, signal, onDelta, 
     history = hist;
     let pics = [];
     if (images?.length) {
-      if (!c.vision) throw new Error("This model can't see images. Use Gemma 4 E4B or E2B (they run natively with vision).");
+      if (!c.vision) {
+        if (!c.canVision) throw new Error("This model can't see images. Use Gemma 4 E4B or E2B (they run natively with vision).");
+        onDelta("note", "👁 Turning on vision (one time, ~10–60 s)…");
+        const r = await NATIVE.call("llm.load", {id: c.card.id, ctx: ctxVal(), vision: true});
+        Object.assign(c, {backend: r.backend, vision: !!r.vision, maxVisionTokens: r.maxVisionTokens || 0, conv: null}); updateHeader();
+        if (!r.vision) { c.canVision = false; updateHeader(); throw new Error((r.visionError || "Vision couldn't start on this phone.") + " The model is still running for text."); }
+        onDelta("note", `👁 Vision on (${r.backend})`);
+        return nativeChat({system, history, user, eff, chatId, signal, onDelta, images, question});   // fresh conversation on the new engine
+      }
       const v = await visionInput(images, question); pics = v.images; user = v.note + user;
       if (pics.length > 1 && v.note.includes("split")) onDelta("note", `🔍 Reading in ${pics.length} tiles`);
     }
@@ -2035,10 +2045,26 @@ function renderSettings(){
     <div class="acts"><button class="btn" id="backupBtn">⤓ Back up settings</button><button class="btn" id="restoreBtn">⤒ Restore backup</button></div>
     ${NATIVE ? "" : '<div class="acts"><button class="btn" id="bakeBtn">📦 Download app with my settings built in</button></div>'}
   </div>
+  ${NATIVE ? `<div class="sec"><h4>🩺 Diagnostics</h4><div id="diagBody" class="prev">Loading…</div>
+    <div class="acts"><button class="btn" id="diagCopy">Copy report</button><button class="btn" id="diagReset">Reset safe mode</button></div>
+    <p class="hint">If a model start ever crashes the app, the exact setup is remembered and skipped next time (and auto-load is paused once). Reset safe mode to try those setups again.</p></div>` : ""}
   <div class="sec"><h4>🗂 Data</h4><div class="acts"><button class="btn" id="exportChats">Export chats</button><button class="btn" id="wipeChats">Delete all chats</button></div></div>
   ${NATIVE ? `<div class="sec"><h4>❓ Tips</h4><p class="hint">• Gemma 4 runs <b>natively</b> on the GPU (LiteRT-LM), much faster than in a browser. Start with Gemma 4 E2B.<br>• Qwen models run through WebGPU in Android System WebView; keep it updated in the Play Store.<br>• Downloads continue in the background; pause them from the notification.<br>• Turn off Power saving while chatting, because it throttles the GPU.<br>• Low/Medium effort is fastest. High/Max turn on thinking, which takes longer.<br>• Saved code and exports go to <b>Downloads/Nebula</b>.<br>• Ollama: Termux on this phone works at <code>http://127.0.0.1:11434</code>; for a PC use its LAN IP.</p></div>` : `<div class="sec"><h4>❓ Tips for Galaxy S25 Ultra</h4><p class="hint">• Use Chrome. On-device models need WebGPU (check <code>chrome://gpu</code>).<br>• Start with Gemma 4 E2B or Qwen3 1.7B. E4B and 4B are smarter but slower.<br>• Turn off Power saving while chatting, because it throttles the GPU.<br>• Low/Medium effort is fastest. High/Max turn on thinking, which takes longer.<br>• ▶ Run on code blocks opens HTML/JS output in a sandboxed preview.</p></div>`}`;
-  updatePrev(); renderStoreStat(); renderMem(); renderNativePrefs();
+  updatePrev(); renderStoreStat(); renderMem(); renderNativePrefs(); renderDiag();
   refreshNow().then(n => { const el = $("#tzNow"); if (el) el.textContent = "AI sees: " + n.text; });
+}
+let diagText = "";
+async function renderDiag(){
+  const el = $("#diagBody"); if (!el || !NATIVE) return;
+  let d; try { d = (await NATIVE.call("diag")) || {}; } catch (e) { el.textContent = "Couldn't read diagnostics: " + e.message; return; }
+  const t = x => x ? new Date(x).toLocaleString("en-US", {timeZone: nowInfo().tz || undefined, month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "";
+  const lines = [`Nebula ${d.version} · ${d.device} (${d.soc || "?"}) · Android ${d.android}`, `Model running: ${E.cur ? modelLabel() + " · " + (E.cur.backend || E.cur.kind) + (E.cur.vision ? " · vision" : "") : "none"}`];
+  if (d.lastCrash) lines.push(`Last crash during: ${d.lastCrash} (${t(d.lastCrashAt)})`);
+  if (d.badSteps?.length) lines.push("Skipped setups: " + d.badSteps.join(", "));
+  if (d.rendererDiedAt) lines.push(`Page restarted for memory: ${t(d.rendererDiedAt)}`);
+  for (const x of d.exits || []) lines.push(`${t(x.at)}: ${x.reason}${x.description ? " (" + x.description + ")" : ""}${x.pssKB ? ` · mem ${Math.round(x.pssKB / 1024)} MB` : ""}`);
+  if (d.javaCrash) lines.push("Java crash:\n" + d.javaCrash.slice(0, 1200));
+  el.textContent = diagText = lines.join("\n");
 }
 async function renderNativePrefs(){
   if (!NATIVE) return;
@@ -2116,6 +2142,8 @@ $("#settingsBody").addEventListener("click", async e => {
   if (md) { settings.memory.splice(+md.dataset.memdel, 1); saveSettings(); renderMem(); updatePrev(); return; }
   if (e.target.id === "memAdd") { const t = addMemory($("#memNew").value); $("#memNew").value = ""; if (t) toast("🧠 Remembered"); renderMem(); updatePrev(); return; }
   if (e.target.id === "memClear" && confirm("Forget everything in memory?")) { settings.memory = []; saveSettings(); renderMem(); updatePrev(); return; }
+  if (e.target.id === "diagCopy") { copy(diagText || "", e.target); return; }
+  if (e.target.id === "diagReset") { await NATIVE.call("diag.reset"); toast("Safe mode reset: all setups will be tried again"); renderDiag(); return; }
   if (e.target.id === "braveSave" || e.target.id === "braveClear") {
     const v = e.target.id === "braveSave" ? $("#braveTok").value.trim() : "";
     if (e.target.id === "braveSave" && v.length < 16) { toast("That doesn't look like a Brave Search API key", true); return; }
@@ -2174,6 +2202,14 @@ updateHeader(); renderModes(); renderMsgs();
     NATIVE.call("prefs.get").then(p => { WEB.brave = !!p.braveKey; }, () => {});
     try { const inf = await NATIVE.call("info"); gpuInfo = `Gemma: native LiteRT-LM${inf.soc ? " on " + inf.soc : ""}`; } catch { gpuInfo = "Gemma: native LiteRT-LM"; }
     gpuInfo += navigator.gpu ? " · Qwen: WebGPU ✓" : " · Qwen: WebGPU ✗ (update Android System WebView)";
+    let dg = {}; try { dg = (await NATIVE.call("diag")) || {}; } catch {}
+    const rendererDied = dg.rendererDiedAt && Date.now() - dg.rendererDiedAt < 3 * 60e3;
+    if (dg.crashedStep) {
+      const [mid, be, spec, vis] = String(dg.crashedStep).split("|");
+      toast(`⚠ Last time the app crashed while starting ${cardById(mid)?.name || mid}${be && be !== "info" ? ` (${be}${vis && vis !== "vision=off" ? ", " + vis.replace("=", " on ") : ""})` : ""}. That setup is now skipped. Details: Settings → Diagnostics.`, true);
+      return;   // never auto-load into the same crash
+    }
+    if (rendererDied) { toast("⚠ The app's page was restarted for memory. Not auto-loading the model this time.", true); return; }
     if (settings.autoStart && settings.lastModel) {
       const c = cardById(settings.lastModel);
       if (c?.engine === "litert") { if ((await nativeList()).some(m => m.id === c.id && m.done)) loadModel(c); return; }

@@ -99,8 +99,10 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                     val f = Downloads.modelFile(act, mid)
                     llm.load(mid, f, a.optInt("ctx", 8192), prefs.gpu, prefs.speculative,
                         progress = { t -> event("llmload", t) },
-                        result = { r -> r.fold({ ok(id, JSONObject().put("backend", it).put("vision", llm.hasVision).put("maxVisionTokens", llm.maxVisionTokens)) },
-                                                { fail(id, it.message ?: it.toString()) }) })
+                        result = { r -> r.fold({ ok(id, JSONObject().put("backend", it).put("vision", llm.hasVision).put("maxVisionTokens", llm.maxVisionTokens)
+                                                        .put("visionError", llm.visionError ?: JSONObject.NULL)) },
+                                                { fail(id, it.message ?: it.toString()) }) },
+                        wantVision = a.optBoolean("vision", false), guard = act.guard)
                 }
                 "llm.chat" -> {
                     val req = a.getString("req")
@@ -145,6 +147,8 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                         .put("is24h", android.text.format.DateFormat.is24HourFormat(act))
                         .put("autoTime", android.provider.Settings.Global.getInt(act.contentResolver, android.provider.Settings.Global.AUTO_TIME, 1) == 1))
                 }
+                "diag" -> ok(id, act.diagnostics())
+                "diag.reset" -> { act.guard.reset(); ok(id) }
                 "screen.keepOn" -> { act.keepScreenOn(a.optBoolean("on")); ok(id) }
                 "open.external" -> {
                     val u = Uri.parse(a.getString("url"))
