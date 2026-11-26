@@ -28,6 +28,30 @@ The chip cycles **Web: auto** (look things up only for factual questions) → **
 
 Tested end to end on 2026-11-25: the app's UI and pipeline in Chromium, Gemma 4 E4B abliterated via `NativeLlm.kt`, and live web via `WebFetch.kt`. For example, "What chip does the S25 Ultra use…" gave "Snapdragon 8 Elite for Galaxy, 2 Oryon cores at 4.47 GHz plus 6 at 3.53 GHz [1]", from Wikipedia, in 39 s on a 4-core server CPU. From that datacenter IP, DuckDuckGo showed a bot check and Bing sometimes returned junk; on a phone's home or mobile IP both normally work.
 
+## Vision: Gemma sees photos and reads text
+
+Gemma 4 E2B and E4B `.litertlm` files include a vision encoder (the abliterated builds keep it). The app detects it with `ModelInfo.inputModalities()`, loads the encoder on the same backend as the model, and sends images as `Content.ImageBytes`. Tap ＋ to pick a photo or take one; camera shots stay in app-private cache and are deleted after an hour.
+
+The encoder allows at most **280 tokens per image** (`maxVisionTokenBudget`), which blurs small print in a whole photo. So when a question needs reading (read, text, receipt, serial, translate, screenshot…), the app trims the background, then sends **4 overlapping tiles** (2×2, or 4 full-width strips for tall images) at full budget each. Settings → Engine → Image detail: Auto / Always read small text / Fast.
+
+Measured on 2026-11-26 with `tools/model-test` (CPU), Gemma 4 E4B abliterated:
+
+| Test | Result |
+|---|---|
+| Tilted receipt, monospace | all 7 items + prices, store, date, tax, total ✅ |
+| Bar chart | best and worst month and values ✅ |
+| Code screenshot | found the `- 1` bug and fixed it ✅ |
+| Dense 11 px warranty card, one image | 3/6 facts |
+| Same card, 4 tiles | **6/6** (serial K7Q-2291-XM4, support-intl@example.com, …) |
+| Follow-up "What was the charger's warranty again?" | "6 months" from the photo, no web ✅ |
+
+E2B reads text equally well when tiled, but it reasoned worse about what it read (it named the wrong most-expensive receipt item), so **E4B is the recommended vision model**.
+
+Also in this release:
+- The system prompt now holds only the date, and the exact time is prefixed to each message. The system prompt therefore stays stable and the live conversation (KV cache) can be reused between turns.
+- When a conversation is rebuilt, the latest photo is resent.
+- In auto mode, follow-ups about a recent photo stay in the chat instead of searching the web.
+
 ## Privacy
 
 - Backups are off (`allowBackup=false`, and the data-extraction rules exclude everything), so chats, memory, models and keys never go to Google cloud backup or device transfer.

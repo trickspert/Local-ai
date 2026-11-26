@@ -50,8 +50,13 @@ class MainActivity : FragmentActivity() {
     private var unlocked = false
 
     private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var camFile: java.io.File? = null; private var camUri: Uri? = null
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data)); fileCb = null
+        var res = WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data)
+        val f = camFile; val u = camUri; camFile = null; camUri = null
+        // the camera writes to our private file and returns no data: hand that photo to the page
+        if (res.isNullOrEmpty() && r.resultCode == RESULT_OK && f != null && f.length() > 0 && u != null) res = arrayOf(u)
+        fileCb?.onReceiveValue(res); fileCb = null
     }
     private var modelCb: ((Uri?) -> Unit)? = null
     private val modelPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -138,10 +143,25 @@ class MainActivity : FragmentActivity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 fileCb?.onReceiveValue(null); fileCb = cb
-                return try { fileChooser.launch(p.createIntent().apply {
+                val pick = p.createIntent().apply {
                     if (p.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                     if (p.acceptTypes.all { it.isBlank() || it.startsWith(".") }) type = "*/*"
-                }); true } catch (_: Exception) { fileCb = null; false }
+                }
+                // pages that accept images also get "take a photo": saved in app-private cache, never in your gallery
+                val camera = if (p.acceptTypes.any { it.startsWith("image") }) runCatching {
+                    val f = java.io.File(java.io.File(cacheDir, "camera").apply { mkdirs() }, "photo-${System.currentTimeMillis()}.jpg")
+                    val u = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                    camFile = f; camUri = u
+                    Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, u)
+                        .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .apply { clipData = android.content.ClipData.newRawUri("photo", u) }
+                }.getOrNull() else null
+                val intent = when {
+                    camera == null -> pick
+                    p.isCaptureEnabled -> camera
+                    else -> Intent.createChooser(pick, "Attach").putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
+                }
+                return try { fileChooser.launch(intent); true } catch (_: Exception) { fileCb = null; camFile = null; camUri = null; false }
             }
             override fun onCreateWindow(v: WebView, isDialog: Boolean, user: Boolean, msg: Message): Boolean {
                 // target=_blank / window.open → the system browser, never a second in-app window
@@ -157,6 +177,8 @@ class MainActivity : FragmentActivity() {
         }
 
         bridge = Bridge(this, web).also { it.install() }
+        // old camera shots (already attached) are removed; they never leave app storage
+        java.io.File(cacheDir, "camera").listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3_600_000 }?.forEach { it.delete() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
         })

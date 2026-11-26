@@ -35,18 +35,24 @@ fun serve(model: File, port: Int) {
     srv.createContext("/chat") { ex ->
         val a = JSONObject(ex.requestBody.readBytes().decodeToString())
         val h = a.optJSONArray("history")
-        val turns = (0 until (h?.length() ?: 0)).map { h!!.getJSONObject(it) }.map { NativeLlm.Turn(it.getString("role"), it.getString("content")) }
+        val turns = (0 until (h?.length() ?: 0)).map { h!!.getJSONObject(it) }.map { t -> NativeLlm.Turn(t.getString("role"), t.getString("content"),
+            t.optJSONArray("images")?.let { arr -> (0 until arr.length()).map { j -> java.util.Base64.getMimeDecoder().decode(arr.getString(j)) } } ?: emptyList()) }
         ex.responseHeaders.add("Content-Type", "application/x-ndjson"); ex.sendResponseHeaders(200, 0)
         val os = ex.responseBody; val done = CountDownLatch(1)
         fun line(j: JSONObject) = synchronized(os) { os.write((j.toString() + "\n").toByteArray()); os.flush() }
-        println("chat: system=${a.optString("system").length} chars, user=${a.getString("user").length} chars, history=${turns.size}")
+        println("chat: system=${a.optString("system").length} chars, user=${a.getString("user").length} chars, history=${turns.size} (photos ${turns.sumOf { it.images.size }}), reuse=${a.optBoolean("reuse")}, images=${a.optJSONArray("images")?.length() ?: 0}")
+        a.optJSONArray("images")?.let { arr -> for (i in 0 until arr.length()) File(System.getProperty("java.io.tmpdir"), "nebula-sent-$i.jpg").writeBytes(java.util.Base64.getMimeDecoder().decode(arr.getString(i))) }
         llm.chat(NativeLlm.ChatReq(a.optString("system"), turns, a.getString("user"), a.optBoolean("think"), a.optDouble("temperature", .7),
-            a.optDouble("topP", .95), a.optInt("topK", 40), a.optInt("maxTokens", 1024), a.optBoolean("reuse")), object : NativeLlm.Sink {
+            a.optDouble("topP", .95), a.optInt("topK", 40), a.optInt("maxTokens", 1024), a.optBoolean("reuse"),
+            images = a.optJSONArray("images")?.let { arr -> (0 until arr.length()).map { java.util.Base64.getMimeDecoder().decode(arr.getString(it)) } } ?: emptyList(),
+            visionTokens = a.optInt("visionTokens", 0).takeIf { it > 0 }), object : NativeLlm.Sink {
             override fun delta(kind: String, text: String) = line(JSONObject().put("kind", kind).put("t", text))
             override fun done(stats: String?, stopped: Boolean) { line(JSONObject().put("done", true).put("stats", stats ?: "").put("stopped", stopped)); done.countDown() }
             override fun error(msg: String) { line(JSONObject().put("error", msg)); done.countDown() }
         })
         done.await(); os.close()
     }
+    srv.createContext("/info") { ex -> val b = JSONObject().put("vision", llm.hasVision).put("maxVisionTokens", llm.maxVisionTokens).put("backend", llm.backend).toString().toByteArray()
+        ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) } }
     srv.start(); println("SERVING on http://127.0.0.1:$port")
 }

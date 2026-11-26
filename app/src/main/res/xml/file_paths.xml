@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- only the camera scratch folder is shareable (with the camera app, for one photo at a time) -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+</paths>

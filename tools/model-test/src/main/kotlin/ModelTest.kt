@@ -21,12 +21,17 @@ fun main(args: Array<String>) {
         progress = { println("  … $it") }, result = { r -> r.onSuccess { backend = it }.onFailure { loadErr = it }; loaded.countDown() }, cpuSpeculative = spec)
     loaded.await()
     loadErr?.let { println("RESULT load=FAIL ${it.message}"); System.exit(2) }
-    println("RESULT load=OK backend=$backend seconds=${"%.1f".format((System.nanoTime() - t0) / 1e9)}")
+    println("RESULT load=OK vision=${llm.hasVision} maxVisionTokens=${llm.maxVisionTokens} backend=$backend seconds=${"%.1f".format((System.nanoTime() - t0) / 1e9)}")
     for ((i, p) in prompts.withIndex()) {
         val done = CountDownLatch(1)
         val chunks = mutableListOf<String>(); val thought = StringBuilder(); var stats: String? = null; var err: String? = null
-        val think = p.startsWith("THINK:")   // prefix a prompt with THINK: to run it with thinking on
-        llm.chat(NativeLlm.ChatReq(system = "You are a helpful assistant.", history = emptyList(), user = p.removePrefix("THINK:").trim(), think = think,
+        // IMG:<file>[@<visionTokens>]:<question> sends an image with the question
+        val img = Regex("^IMG:([^@:]+)(?:@(\\d+))?:(.*)$", RegexOption.DOT_MATCHES_ALL).find(p)
+        val images = img?.let { it.groupValues[1].split("+").map { f -> File(f).readBytes() } } ?: emptyList()
+        val budget = img?.groupValues?.get(2)?.toIntOrNull()
+        val question = img?.groupValues?.get(3) ?: p
+        val think = question.startsWith("THINK:")   // prefix a prompt with THINK: to run it with thinking on
+        llm.chat(NativeLlm.ChatReq(system = "You are a helpful assistant.", history = emptyList(), user = question.removePrefix("THINK:").trim(), think = think, images = images, visionTokens = budget,
             temperature = 0.0, topP = 0.95, topK = 1, maxTokens = 400, reuse = false), object : NativeLlm.Sink {
             override fun delta(kind: String, text: String) { if (kind == "think") thought.append(text) else chunks += text }
             override fun done(stats0: String?, stopped: Boolean) { stats = stats0; done.countDown() }
@@ -38,7 +43,8 @@ fun main(args: Array<String>) {
         val cumulative = chunks.size > 2 && chunks.zipWithNext().count { (a, b) -> b.startsWith(a) && a.length > 3 } > chunks.size / 2
         println("RESULT prompt=$i think=$think thought=\"${thought.toString().take(160).replace("\n"," ")}\" chunks=${chunks.size} cumulative=$cumulative thoughtChars=${thought.length} stats=$stats err=$err")
         if (System.getenv("NEBULA_CHUNKS") == "1") println("CHUNKS: " + chunks.joinToString("|"))
-        println("PROMPT: $p\nANSWER: ${text.trim().replace("\n", "\n        ")}\n")
+        val t1 = System.nanoTime()
+        println("PROMPT: ${if (img != null) "[image ${img.groupValues[1].split("+").joinToString("+") { File(it).name }} budget=${budget ?: "default"}] " else ""}$question\nANSWER: ${text.trim().replace("\n", "\n        ")}\n")
     }
     val un = CountDownLatch(1); llm.unload { un.countDown() }; un.await()
     System.exit(0)

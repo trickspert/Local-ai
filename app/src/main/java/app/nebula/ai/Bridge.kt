@@ -99,18 +99,24 @@ class Bridge(private val act: MainActivity, private val web: WebView) {
                     val f = Downloads.modelFile(act, mid)
                     llm.load(mid, f, a.optInt("ctx", 8192), prefs.gpu, prefs.speculative,
                         progress = { t -> event("llmload", t) },
-                        result = { r -> r.fold({ ok(id, JSONObject().put("backend", it)) }, { fail(id, it.message ?: it.toString()) }) })
+                        result = { r -> r.fold({ ok(id, JSONObject().put("backend", it).put("vision", llm.hasVision).put("maxVisionTokens", llm.maxVisionTokens)) },
+                                                { fail(id, it.message ?: it.toString()) }) })
                 }
                 "llm.chat" -> {
                     val req = a.getString("req")
                     val hist = a.optJSONArray("history") ?: JSONArray()
-                    val turns = (0 until hist.length()).map { hist.getJSONObject(it) }.map { NativeLlm.Turn(it.getString("role"), it.getString("content")) }
+                    val turns = (0 until hist.length()).map { hist.getJSONObject(it) }.map { t ->
+                        NativeLlm.Turn(t.getString("role"), t.getString("content"),
+                            t.optJSONArray("images")?.let { arr -> (0 until arr.length()).map { j -> android.util.Base64.decode(arr.getString(j), android.util.Base64.DEFAULT) } } ?: emptyList())
+                    }
                     act.keepScreenOn(true)
                     llm.chat(NativeLlm.ChatReq(
                         system = a.optString("system"), history = turns, user = a.getString("user"),
                         think = a.optBoolean("think"), temperature = a.optDouble("temperature", 0.7),
                         topP = a.optDouble("topP", 0.95), topK = a.optInt("topK", 40),
                         maxTokens = a.optInt("maxTokens", 1024), reuse = a.optBoolean("reuse"),
+                        images = a.optJSONArray("images")?.let { arr -> (0 until arr.length()).map { android.util.Base64.decode(arr.getString(it), android.util.Base64.DEFAULT) } } ?: emptyList(),
+                        visionTokens = a.optInt("visionTokens", 0).takeIf { it > 0 },
                     ), object : NativeLlm.Sink {
                         override fun delta(kind: String, text: String) = token(req, kind, text)
                         override fun done(stats: String?, stopped: Boolean) {
