@@ -906,7 +906,7 @@ async function webllmChat({system, history, user, eff, signal, onDelta}){
   const sys = system + (qwen3 && !eff.think ? "\n\n/no_think" : "");   // Qwen3 soft switch lives in the system prompt, not in the user's message
   const messages = [...(sys.trim() ? [{role:"system", content: sys.trim()}] : []), ...history, {role:"user", content: user}];
   // prompt + answer must fit the model's context window (Qwen3 in WebLLM: 4096), so cap the answer length
-  const promptTok = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 3) + 32;
+  const promptTok = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 2.6) + 48;   // conservative: web text tokenizes densely
   const room = c.ctx - promptTok;
   if (room < 96) throw new Error("This message is too long for the model's memory. Start a new chat or attach a smaller file.");
   const maxTokens = Math.min(eff.maxTokens > 0 ? eff.maxTokens : room, room);
@@ -1121,7 +1121,8 @@ async function runLookups(q, eff, mode, web, prev, onNote, photo){
   const wantWiki = force || (eff.lookup >= 2 && mode !== "code" && (FACTUAL.test(q) || wantsRecent(q)) && !NOT_LOOKUP.test(q)) || (deep && mode !== "code" && !NOT_LOOKUP.test(q));
   if (wantWiki && (force || !out.parts.length)) {
     if (NATIVE) {
-      const budget = Math.max(2500, Math.min(deep ? 12000 : 8000, Math.floor(engineCtx() * 3.2 * 0.42)));
+      // Qwen/WebLLM (4K window, phone WebGPU) gets a small context: long prefills are what make the WebView reset the GPU
+      const budget = E.cur?.kind === "webllm" ? Math.min(3000, Math.floor(engineCtx() * 2.6 * 0.3)) : Math.max(2500, Math.min(deep ? 12000 : 8000, Math.floor(engineCtx() * 3.2 * 0.42)));
       let r = null;
       try { r = await webResearch(q, prev, deep, budget, onNote); }
       catch (e) { if (e.name === "AbortError") throw e; console.warn("research failed", e); }
@@ -1732,7 +1733,8 @@ $("#msgs").addEventListener("click", e => {
 
 /* ================= sending ================= */
 let gen = null, wakeLock = null;
-const ENGINE_LOST = /not loaded|reload\(model\)|device (was |is |has been )?lost|GPUDevice|device.*destroyed|context lost|engine.*(deleted|disposed)|already been disposed|DXGI|out of memory/i;
+const ENGINE_LOST = /not loaded|reload\(model\)|device (was |is |has been )?lost|GPUDevice|device.*destroyed|context lost|engine.*(deleted|disposed)|disposed|destroyed|mapAsync|instance reference|DXGI|out of memory|OperationError|AbortError: .*GPU/i;
+const shortErr = e => String(e?.message || e).replace(/\s+/g, " ").slice(0, 90);
 let attachments = [];
 function autosize(){ const t = $("#input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; }
 function renderAttachments(){
@@ -1815,11 +1817,13 @@ async function generate(c){
     catch (e) {
       if (gen.ac.signal.aborted || !E.cur || E.cur.kind === "ollama") throw e;
       const reset = () => { a.raw = ""; a.chThink = ""; a.content = ""; a.thinking = ""; scheduleRender(a); };
-      if (!ENGINE_LOST.test(String(e?.message || e))) {
+      // WebLLM: after a GPU-side failure its objects are disposed, so a chat reset isn't enough: reload the engine
+      const webllmGpu = E.cur.kind === "webllm" && !/exceed|context window|too long/i.test(String(e?.message || e));
+      if (!ENGINE_LOST.test(String(e?.message || e)) && !webllmGpu) {
         // other runtime hiccup (e.g. stale chat state after a stop): reset the model's chat state, retry once
         console.warn("chat failed, resetting state and retrying once", e);
-        if (E.cur.kind === "webllm") { try { await E.cur.engine.resetChat?.(); } catch {} } else E.cur.conv = null;
-        a.notes.push("🔄 Recovered"); reset();
+        E.cur.conv = null;
+        a.notes.push("🔄 Recovered (" + shortErr(e) + ")"); reset();
         await call();
       } else {
         // the GPU dropped the model (Android GPU reset / memory): reload from phone storage, retry once, never loop
@@ -1828,9 +1832,9 @@ async function generate(c){
         if (E.cur.kind === "webllm" && !wasLow) { settings.lowMem = {...(settings.lowMem || {}), [id]: true}; saveSettings(); a.notes.push("🪫 Low-memory mode on"); }
         else if (E.cur.kind === "webllm") {
           await unloadModel();
-          throw new Error(`${card.custom ? id : card.name} keeps crashing the phone's GPU${GPU_LOG.last ? ` (${GPU_LOG.last})` : ""}. Switch to Qwen3 0.6B or Gemma 4 E2B in Models.`);
+          throw new Error(`${card.custom ? id : card.name} keeps crashing the phone's WebGPU${GPU_LOG.last ? ` (${GPU_LOG.last})` : ""}. Use Gemma 4 E2B/E4B (abliterated too): they run natively and don't depend on WebGPU.`);
         }
-        a.notes.push("♻️ GPU reset, model reloaded"); reset();
+        a.notes.push("♻️ GPU reset, model reloaded (" + shortErr(e) + ")"); reset();
         await loadModel(card);
         if (gen.ac.signal.aborted) throw new DOMException("Stopped", "AbortError");
         if (!E.cur) throw new Error(E.lastErr || "The model couldn't be reloaded. Open Models and tap Run.");
