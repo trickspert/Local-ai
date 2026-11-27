@@ -1,0 +1,55 @@
+pipeline:
+  id: pipeline_trickspert_Local_ai_build_ff72
+  name: pipeline_trickspert_Local_ai_build_ff72
+  stages:
+    - name: Build and Test
+      id: build_and_test
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      clone:
+        enabled: true
+      cache:
+        enabled: true
+      build-intelligence:
+        enabled: true
+      steps:
+        - name: Setup Java 17 and Android SDK
+          id: setup_java_android
+          run:
+            shell: bash
+            script: |-
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq openjdk-17-jdk
+              export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              java -version
+
+              export ANDROID_HOME=/harness/android-sdk
+              mkdir -p "$ANDROID_HOME/cmdline-tools"
+              cd /tmp
+              wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdline-tools.zip
+              unzip -q cmdline-tools.zip
+              mv cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+              export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+              yes | sdkmanager --licenses > /dev/null 2>&1 || true
+              sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+        - name: Build and Test
+          id: build_test
+          run:
+            shell: bash
+            env:
+              CI: "true"
+              JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+              ANDROID_HOME: /harness/android-sdk
+            script: |-
+              export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+              java -version
+              ./gradlew build --no-daemon
+            report:
+              type: junit
+              paths:
+                - "**/build/test-results/*/*.xml"
+  tags:
+    onboarding: "true"
